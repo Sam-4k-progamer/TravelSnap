@@ -105,7 +105,7 @@ Escala: prioridad **P0** bloquea seguridad o uso básico; **P1** aporta el núcl
 | 3 | Hecho | Historias con criterios resumidos y estado. |
 | 4 | Hecho | Priorización por valor, prioridad, esfuerzo y dependencias. |
 | 5 | Hecho | Arquitectura actual documentada en `ARQUITECTURA.md` y `DIAGRAMAS.md`. |
-| 6 | Hecho | SQLite local, inicializada desde `database.sql`; no hay servidor DB remoto. |
+| 6 | Hecho | SQLite local, inicializada desde `backend/database.sql`; no hay servidor DB remoto. |
 | 7 | Hecho | ER descrito en `DIAGRAMAS.md` y editable en draw.io. |
 | 8 | Parcial | La tabla almacena nombre, email, usuario, avatar y fecha; no incluye biografía, destino preferido ni fecha de viaje. Solo se registra el nombre editable. |
 | 9 | Hecho para URL | Tabla `posts` guarda URL de imagen y campos de publicación, no el binario de una foto. |
@@ -145,7 +145,7 @@ Escala: prioridad **P0** bloquea seguridad o uso básico; **P1** aporta el núcl
 | 43 | Pendiente | No hay pruebas de seguridad documentadas ni análisis sistemático. |
 | 44 | Pendiente | No existe medición o perfilado; feed sin paginar. |
 | 45 | Parcial | CSS adaptable; no hay matriz documentada de navegador/dispositivo validada. |
-| 46 | Parcial | `backup_database.py` crea una copia consistente y la verifica; la recuperación es manual y no hay programación automática ni réplica externa. |
+| 46 | Parcial | `backend/backup_database.py` crea una copia consistente y la verifica; la recuperación es manual y no hay programación automática ni réplica externa. |
 | 47 | Pendiente | Solo entorno local; no hay configuración de despliegue/secretos. |
 | 48 | Pendiente | No hay dominio ni TLS de producción. |
 | 49 | Pendiente | No está desplegado; SQLite es local. |
@@ -158,4 +158,4 @@ Escala: prioridad **P0** bloquea seguridad o uso básico; **P1** aporta el núcl
 - El prototipo usa SQLite porque es local, no requiere instalación de un servicio y permite demostrar relaciones y restricciones. Para producción con múltiples instancias habría que migrar y probar un motor servidor.
 - Las fotografías son URL HTTPS externas. Para aceptar archivos se debe elegir almacenamiento, tamaño/formato máximo, escaneo, políticas de retención y secretos; no se simula esa capacidad.
 - Las funciones que necesitan cuentas de hosting, credenciales, dominio, almacenamiento externo o una decisión del equipo (roles admin, moderación, recuperación de contraseña) quedan como trabajo pendiente y requieren configuración real.
-- No subimos la base local al repositorio; `database.sql` crea el esquema y los datos de demostración.
+- No subimos la base local al repositorio; `backend/database.sql` crea el esquema y los datos de demostración.

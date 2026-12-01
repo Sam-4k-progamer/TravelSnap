@@ -17,7 +17,9 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
 
-ROOT = Path(__file__).resolve().parent
+BACKEND_DIR = Path(__file__).resolve().parent
+ROOT = BACKEND_DIR.parent
+FRONTEND_DIR = ROOT / "frontend"
 DATA_DIR = ROOT / "data"
 DB_PATH = DATA_DIR / "travelsnap.sqlite3"
 HOST = "127.0.0.1"
@@ -44,7 +46,7 @@ def connect_db():
 
 def init_db() -> None:
     DATA_DIR.mkdir(exist_ok=True)
-    schema = (ROOT / "database.sql").read_text(encoding="utf-8")
+    schema = (BACKEND_DIR / "database.sql").read_text(encoding="utf-8")
     with connect_db() as db:
         db.executescript(schema)
         db.execute("DELETE FROM sessions WHERE expires_at < ?", (int(time.time()),))
@@ -72,7 +74,7 @@ def valid_image_url(value: object) -> bool:
 
 class TravelSnapHandler(SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
-        super().__init__(*args, directory=str(ROOT), **kwargs)
+        super().__init__(*args, directory=str(FRONTEND_DIR), **kwargs)
 
     def end_headers(self):
         self.send_header("X-Content-Type-Options", "nosniff")

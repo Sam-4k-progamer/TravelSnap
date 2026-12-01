@@ -22,6 +22,9 @@ Trabajamos en el proyecto **Samuel Arias, Santiago Mejía, Juan Sebastián Molin
 | 18–23 nov 2026 | Primeras tareas implementadas | Se reportó la implementación de tres tareas en otra versión del código y en otro puerto. | Antes de integrarlas, relacionamos cada una con su ID exacto y verificamos qué código debe conservarse. |
 | 23 nov 2026 | Actualización de TravelSnap | Actualizamos la versión del proyecto con edición de publicaciones propias, documentación, pruebas y respaldo local. | Código subido a `main`; commit `379ef5a`. Las pruebas automatizadas pasan. |
 | 23 nov 2026 | Gestión ágil | Organizamos épicas, historias de usuario y técnicas, criterios Gherkin, requerimientos, DoD y planes de sprint. | Documentos en [`docs/gestion-agil/`](./). CI comprobada en [GitHub Actions](https://github.com/Sam-4k-progamer/TravelSnap/actions). |
+| 30 nov 2026 | Notificaciones sociales | Acordamos incluir avisos dentro de TravelSnap cuando alguien nos siga, comente una publicación propia o le dé like. La bandeja debe mostrar quién hizo la acción y permitir revisar la publicación; también queremos poder marcar avisos como leídos. | HU20, criterios Gherkin e [issue #56](https://github.com/Sam-4k-progamer/TravelSnap/issues/56). La función está pendiente de desarrollo. |
+| 30 nov 2026 | Sesiones de seguimiento | Acordamos reunirnos en sesiones para revisar qué se ha avanzado, resolver dudas, ordenar prioridades y decidir los siguientes pasos. Al terminar, dejamos por escrito fecha, temas, acuerdos, responsables y tareas pendientes; las planeaciones de sprint también incluyen objetivo y backlog. | HU21, [issue #57](https://github.com/Sam-4k-progamer/TravelSnap/issues/57), bitácora y actas de Sprint Planning. |
+| 30 nov 2026 | Organización del repositorio | Separamos la interfaz en `frontend/` y el servidor, esquema SQL y respaldo en `backend/`. Quitamos la copia anterior del programa y consolidamos sus instrucciones de inicio y prueba en este README. | Revisar las rutas de inicio y pruebas con el repositorio limpio. |
 
 ## Acuerdos vigentes
 
@@ -30,6 +33,7 @@ Trabajamos en el proyecto **Samuel Arias, Santiago Mejía, Juan Sebastián Molin
 - Mantenemos un backlog de 52 objetivos, con épicas, prioridades, estado y criterios Gherkin.
 - Antes de cerrar una historia, comprobamos sus criterios, actualizamos la documentación y enlazamos la evidencia disponible.
 - Las reuniones de Sprint Planning dejan un Sprint Goal y el Sprint Backlog que vamos a trabajar.
+- Las sesiones de seguimiento revisan avances y dejan acuerdos, responsables y próximos pasos en esta bitácora.
 
 ## Seguimiento
 

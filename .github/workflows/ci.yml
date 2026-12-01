@@ -2,9 +2,9 @@ name: TravelSnap CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, develop]
   pull_request:
-    branches: [main]
+    branches: [main, develop]
 
 permissions:
   contents: read
@@ -32,8 +32,8 @@ jobs:
 
       - name: Verificar sintaxis
         run: |
-          python -m py_compile server.py backup_database.py
-          node --check app.js
+          python -m py_compile backend/server.py backend/backup_database.py
+          node --check frontend/app.js
 
       - name: Guardar salida de pruebas como evidencia
         if: always()

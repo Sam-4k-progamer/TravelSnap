@@ -26,10 +26,11 @@ Las historias técnicas habilitan nuestras historias de usuario y reducen riesgo
 | HT-20 | Como equipo, quiero un pipeline CI que ejecute pruebas al cambiar código. | Dado un push o pull request, cuando inicia CI, entonces corre `python -m unittest`, `py_compile` y `node --check`, y publica estado. | 41, 42 | Hecha: workflow configurado y primera ejecución exitosa |
 | HT-21 | Como equipo, quiero conservar evidencias de aceptación por sprint. | Dado un criterio aceptado, cuando el equipo cierra la tarea, entonces adjunta enlace de commit/PR y captura o salida reproducible. | DoD | Parcial: CI publica salida de pruebas como artifact; falta evidenciar aceptación por historia |
 | HT-22 | Como equipo, quiero un proceso de revisión de dependencia y mantenimiento. | Dado una actualización propuesta, cuando se prepara release, entonces se revisa impacto, compatibilidad, tests, respaldo y plan de reversa. | 52 | Parcial; procedimiento inicial en MANTENIMIENTO.md |
+| HT-23 | Como sistema, quiero registrar notificaciones para el destinatario correcto cuando se crea un seguimiento, comentario o like, sin duplicarlas al reintentar una solicitud. | Dado una interacción social válida, cuando se confirma, entonces se crea una notificación ligada al actor, destinatario y recurso; el destinatario puede consultarla y marcarla como leída. | HU20 / issue #56 | Pendiente |
 
 ## Pipeline de automatización
 
-El workflow `.github/workflows/ci.yml` ejecuta GitHub Actions en push/PR a `main`: checkout, Python 3.12, Node 24, `python -m unittest discover -s tests -v`, `python -m py_compile server.py backup_database.py`, `node --check app.js` y guarda la salida de pruebas como artifact por 30 días. No despliega automáticamente ni necesita secretos.
+El workflow `.github/workflows/ci.yml` ejecuta GitHub Actions en push/PR a `main` y `develop`: checkout, Python 3.12, Node 24, `python -m unittest discover -s tests -v`, `python -m py_compile backend/server.py backend/backup_database.py`, `node --check frontend/app.js` y guarda la salida de pruebas como artifact por 30 días. Esta automatización comprueba cambios de código; no es la bandeja de notificaciones sociales de HU20. No despliega automáticamente ni necesita secretos.
 
 ## Evidencia de cada historia
 

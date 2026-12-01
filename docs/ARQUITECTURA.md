@@ -17,9 +17,9 @@ El navegador solicita las páginas estáticas y consume la API desde el mismo or
 
 ## Responsabilidades y flujo
 
-1. **Presentación (`index.html`, `styles.css`, `app.js`):** portada, navegación, formularios, feed y modales. `app.js` llama la API con JSON y renderiza las respuestas.
-2. **API (`server.py`):** servidor HTTP, rutas, validación, hashing de claves, emisión/validación de sesiones y controles de propiedad. La API no debe aceptar del navegador un `user_id` como autoridad: usa la sesión.
-3. **Persistencia (`database.sql`, `data/travelsnap.sqlite3`):** cuentas, sesiones, publicaciones, comentarios, likes y seguimientos. `data/` es generado localmente y excluido por `.gitignore`.
+1. **Presentación (`frontend/index.html`, `frontend/styles.css`, `frontend/app.js`):** portada, navegación, formularios, feed y modales. `app.js` llama la API con JSON y renderiza las respuestas.
+2. **API (`backend/server.py`):** servidor HTTP, rutas, validación, hashing de claves, emisión/validación de sesiones y controles de propiedad. La API no debe aceptar del navegador un `user_id` como autoridad: usa la sesión.
+3. **Persistencia (`backend/database.sql`, `data/travelsnap.sqlite3`):** cuentas, sesiones, publicaciones, comentarios, likes y seguimientos. `data/` es generado localmente y excluido por `.gitignore`.
 4. **Recursos externos:** fotografías de ejemplo y tipografías. Su disponibilidad depende de terceros; la aplicación no controla su retención ni disponibilidad.
 
 ## Solicitud de ejemplo: crear comentario
@@ -71,7 +71,7 @@ SQLite es adecuada para la demostración local. Antes de múltiples instancias o
 ## Arranque local
 
 ```powershell
-python server.py
+python backend/server.py
 ```
 
 Abre `http://localhost:8000`. El servidor crea `data/travelsnap.sqlite3` si no existe. El motor DB no es accesible desde Google ni por una URL pública; se inspecciona localmente con un cliente SQLite.

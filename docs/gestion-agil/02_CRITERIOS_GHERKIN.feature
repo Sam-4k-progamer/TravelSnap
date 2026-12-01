@@ -267,3 +267,32 @@ Característica: Calidad, producción y mantenimiento
     Dado una solicitud de cambio o actualización
     Cuando el equipo aplica el proceso acordado
     Entonces revisa impacto, pruebas, documentación, respaldo y responsable de seguimiento
+
+Característica: Notificaciones sociales (HU20)
+
+  Escenario: Avisar cuando alguien sigue al viajero
+    Dado que otra cuenta empieza a seguirme
+    Cuando la operación queda guardada correctamente
+    Entonces aparece una notificación en mi bandeja con quién me siguió
+
+  Escenario: Avisar por comentario o like en una publicación propia
+    Dado que otra cuenta comenta o da like a una publicación mía
+    Cuando la interacción se guarda correctamente
+    Entonces aparece una notificación con el tipo de actividad, la cuenta y el enlace a la publicación
+
+  Escenario: Consultar y marcar notificaciones como leídas
+    Dado que tengo notificaciones pendientes
+    Cuando abro la bandeja y marco una como leída
+    Entonces solo cambia el estado de lectura de esa notificación y no se altera la interacción original
+
+Característica: Sesiones de seguimiento del equipo (HU21)
+
+  Escenario: Registrar acuerdos de una sesión
+    Dado que terminamos una sesión de seguimiento del proyecto
+    Cuando registramos fecha, temas, acuerdos, responsables y próximos pasos
+    Entonces queda una entrada en la bitácora del proyecto que podemos consultar
+
+  Escenario: Registrar planeación de sprint
+    Dado que la sesión corresponde al inicio de un sprint
+    Cuando definimos objetivo y tareas que asumimos
+    Entonces guardamos el Sprint Goal y el Sprint Backlog en el acta de Sprint Planning

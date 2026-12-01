@@ -6,7 +6,7 @@ from pathlib import Path
 import sqlite3
 import sys
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parent.parent
 SOURCE = ROOT / "data" / "travelsnap.sqlite3"
 BACKUP_DIR = ROOT / "backups"
 
