@@ -10,12 +10,13 @@ import re
 import secrets
 import sqlite3
 import time
+import unicodedata
 from contextlib import contextmanager
 from http import HTTPStatus
 from http.cookies import SimpleCookie
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 
 BACKEND_DIR = Path(__file__).resolve().parent
 ROOT = BACKEND_DIR.parent
@@ -29,11 +30,17 @@ SESSION_TTL = 60 * 60 * 24 * 14
 PASSWORD_ROUNDS = 310_000
 MAX_BODY = 64 * 1024
 
+
+def normalize_search(value: str) -> str:
+    decomposed = unicodedata.normalize("NFKD", value)
+    return "".join(char for char in decomposed if not unicodedata.combining(char)).casefold()
+
 @contextmanager
 def connect_db():
     connection = sqlite3.connect(DB_PATH, timeout=10)
     connection.row_factory = sqlite3.Row
     connection.execute("PRAGMA foreign_keys = ON")
+    connection.create_function("travelsnap_normalize", 1, normalize_search, deterministic=True)
     try:
         yield connection
         connection.commit()
@@ -49,11 +56,24 @@ def init_db() -> None:
     schema = (BACKEND_DIR / "database.sql").read_text(encoding="utf-8")
     with connect_db() as db:
         db.executescript(schema)
+        comment_columns = {row["name"] for row in db.execute("PRAGMA table_info(comments)")}
+        if "request_key" not in comment_columns:
+            db.execute("ALTER TABLE comments ADD COLUMN request_key TEXT")
+        db.execute("CREATE UNIQUE INDEX IF NOT EXISTS comments_user_request ON comments(user_id,request_key) WHERE request_key IS NOT NULL")
         db.execute("DELETE FROM sessions WHERE expires_at < ?", (int(time.time()),))
 
 
 def user_payload(row: sqlite3.Row) -> dict:
     return {"id": row["id"], "name": row["name"], "email": row["email"], "handle": row["handle"], "avatar": row["avatar"]}
+
+
+def add_notification(db: sqlite3.Connection, recipient_id: str, actor_id: str, kind: str, post_id: str | None = None) -> None:
+    if recipient_id == actor_id:
+        return
+    db.execute(
+        "INSERT INTO notifications(id,recipient_id,actor_id,post_id,type) VALUES(?,?,?,?,?)",
+        (secrets.token_hex(12), recipient_id, actor_id, post_id, kind),
+    )
 
 
 def hash_password(password: str, salt: bytes | None = None) -> tuple[bytes, bytes]:
@@ -141,7 +161,8 @@ class TravelSnapHandler(SimpleHTTPRequestHandler):
         return f"{SESSION_COOKIE}={token}; Path=/; HttpOnly; SameSite=Strict; Max-Age={SESSION_TTL}"
 
     def do_GET(self):
-        path = urlparse(self.path).path
+        parsed = urlparse(self.path)
+        path = parsed.path
         if not path.startswith("/api/"):
             public_files = {"/", "/index.html", "/app.js", "/styles.css"}
             if path not in public_files:
@@ -154,14 +175,39 @@ class TravelSnapHandler(SimpleHTTPRequestHandler):
                 if user is None:
                     return self.send_json(HTTPStatus.UNAUTHORIZED, {"error": "No hay una sesión activa."})
                 return self.send_json(HTTPStatus.OK, {"user": user_payload(user)})
+            if path == "/api/notifications":
+                user = self.require_user(db)
+                if user is None:
+                    return
+                rows = db.execute("""SELECT n.id,n.type,n.created_at,n.read_at,n.post_id,
+                    actor.name AS actor_name,actor.handle AS actor_handle,p.title AS post_title
+                    FROM notifications n JOIN users actor ON actor.id=n.actor_id
+                    LEFT JOIN posts p ON p.id=n.post_id
+                    WHERE n.recipient_id=? ORDER BY n.created_at DESC,n.id DESC LIMIT 100""", (user["id"],)).fetchall()
+                unread = db.execute("SELECT COUNT(*) FROM notifications WHERE recipient_id=? AND read_at IS NULL", (user["id"],)).fetchone()[0]
+                return self.send_json(HTTPStatus.OK, {"notifications": [dict(row) for row in rows], "unread_count": unread})
             if path == "/api/posts":
                 user = self.current_user(db)
-                rows = db.execute("""SELECT p.*,u.name,u.handle,u.avatar,
+                query = parse_qs(parsed.query).get("q", [""])[0].strip()
+                if len(query) > 80:
+                    return self.send_json(HTTPStatus.BAD_REQUEST, {"error": "La búsqueda debe tener máximo 80 caracteres."})
+                sql = """SELECT p.*,u.name,u.handle,u.avatar,
                     CASE WHEN l.user_id IS NULL THEN 0 ELSE 1 END AS liked_by_me,
                     CASE WHEN p.user_id=? THEN 1 ELSE 0 END AS owned_by_me
                     FROM posts p JOIN users u ON u.id=p.user_id
                     LEFT JOIN likes l ON l.post_id=p.id AND l.user_id=?
-                    ORDER BY p.created_at DESC,p.id""", (user["id"] if user else "", user["id"] if user else "")).fetchall()
+                    """
+                params: list[object] = [user["id"] if user else "", user["id"] if user else ""]
+                if query:
+                    escaped = normalize_search(query).replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+                    pattern = f"%{escaped}%"
+                    sql += """WHERE travelsnap_normalize(p.city) LIKE ? ESCAPE '\\'
+                        OR travelsnap_normalize(p.country) LIKE ? ESCAPE '\\'
+                        OR travelsnap_normalize(p.title) LIKE ? ESCAPE '\\'
+                        OR travelsnap_normalize(p.description) LIKE ? ESCAPE '\\'
+                        """
+                    params.extend([pattern] * 4)
+                rows = db.execute(sql + " ORDER BY p.created_at DESC,p.id", params).fetchall()
                 posts = [{"id": r["id"], "name": r["name"], "handle": r["handle"], "avatar": r["avatar"],
                           "image": r["image_url"], "title": r["title"], "description": r["description"],
                           "city": r["city"], "country": r["country"], "likes": r["likes_count"],
@@ -183,7 +229,7 @@ class TravelSnapHandler(SimpleHTTPRequestHandler):
                 rows = db.execute("""SELECT u.id,u.name,u.handle,u.avatar,
                     CASE WHEN f.follower_id IS NULL THEN 0 ELSE 1 END AS followed
                     FROM users u LEFT JOIN follows f ON f.followed_id=u.id AND f.follower_id=?
-                    WHERE u.id LIKE 'seed_%' AND u.id<>? ORDER BY u.name""", (user["id"], user["id"])).fetchall()
+                    WHERE u.id<>? ORDER BY followed ASC,u.name COLLATE NOCASE LIMIT 8""", (user["id"], user["id"])).fetchall()
                 return self.send_json(HTTPStatus.OK, {"suggestions": [dict(r) | {"followed": bool(r["followed"])} for r in rows]})
             return self.send_json(HTTPStatus.NOT_FOUND, {"error": "No se encontró el recurso."})
 
@@ -264,15 +310,25 @@ class TravelSnapHandler(SimpleHTTPRequestHandler):
                     return
                 post_id = path[len("/api/posts/"):-len("/comments")].strip("/")
                 body = payload.get("body", "")
+                request_key = payload.get("request_key")
                 if not isinstance(body, str):
                     return self.send_json(HTTPStatus.BAD_REQUEST, {"error": "Escribe un comentario válido."})
                 body = body.strip()
                 if not 1 <= len(body) <= 1000:
                     return self.send_json(HTTPStatus.BAD_REQUEST, {"error": "El comentario debe tener entre 1 y 1000 caracteres."})
-                if not db.execute("SELECT 1 FROM posts WHERE id=?", (post_id,)).fetchone():
+                if request_key is None:
+                    request_key = secrets.token_hex(16)
+                elif not isinstance(request_key, str) or not re.fullmatch(r"[A-Za-z0-9_-]{16,64}", request_key):
+                    return self.send_json(HTTPStatus.BAD_REQUEST, {"error": "La solicitud del comentario no es válida."})
+                post = db.execute("SELECT user_id FROM posts WHERE id=?", (post_id,)).fetchone()
+                if post is None:
                     return self.send_json(HTTPStatus.NOT_FOUND, {"error": "La publicación no existe."})
+                existing = db.execute("SELECT id FROM comments WHERE user_id=? AND request_key=?", (user["id"], request_key)).fetchone()
+                if existing:
+                    return self.send_json(HTTPStatus.CREATED, {"id": existing["id"]})
                 comment_id = secrets.token_hex(12)
-                db.execute("INSERT INTO comments(id,user_id,post_id,body) VALUES(?,?,?,?)", (comment_id, user["id"], post_id, body))
+                db.execute("INSERT INTO comments(id,user_id,post_id,body,request_key) VALUES(?,?,?,?,?)", (comment_id, user["id"], post_id, body, request_key))
+                add_notification(db, post["user_id"], user["id"], "comment", post_id)
                 db.commit()
                 return self.send_json(HTTPStatus.CREATED, {"id": comment_id})
 
@@ -282,11 +338,14 @@ class TravelSnapHandler(SimpleHTTPRequestHandler):
                 if user is None:
                     return
                 post_id = path[len("/api/posts/"):-len("/likes")].strip("/")
-                if not db.execute("SELECT 1 FROM posts WHERE id=?", (post_id,)).fetchone():
+                post = db.execute("SELECT user_id FROM posts WHERE id=?", (post_id,)).fetchone()
+                if post is None:
                     return self.send_json(HTTPStatus.NOT_FOUND, {"error": "La publicación no existe."})
                 db.execute("INSERT OR IGNORE INTO likes(user_id,post_id) VALUES(?,?)", (user["id"], post_id))
-                if db.execute("SELECT changes()").fetchone()[0]:
+                changed = db.execute("SELECT changes()").fetchone()[0]
+                if changed:
                     db.execute("UPDATE posts SET likes_count=likes_count+1 WHERE id=?", (post_id,))
+                    add_notification(db, post["user_id"], user["id"], "like", post_id)
                 row = db.execute("SELECT likes_count FROM posts WHERE id=?", (post_id,)).fetchone()
                 db.commit()
                 return self.send_json(HTTPStatus.OK, {"liked": True, "likes": row["likes_count"]})
@@ -303,6 +362,8 @@ class TravelSnapHandler(SimpleHTTPRequestHandler):
                 if target["id"] == user["id"]:
                     return self.send_json(HTTPStatus.BAD_REQUEST, {"error": "No puedes seguir tu propia cuenta."})
                 db.execute("INSERT OR IGNORE INTO follows(follower_id,followed_id) VALUES(?,?)", (user["id"], target["id"]))
+                if db.execute("SELECT changes()").fetchone()[0]:
+                    add_notification(db, target["id"], user["id"], "follow")
                 db.commit()
                 return self.send_json(HTTPStatus.OK, {"following": True})
 
@@ -310,6 +371,29 @@ class TravelSnapHandler(SimpleHTTPRequestHandler):
 
     def do_PATCH(self):
         path = urlparse(self.path).path
+        if path == "/api/notifications/read-all" or path.startswith("/api/notifications/"):
+            with connect_db() as db:
+                user = self.require_user(db)
+                if user is None:
+                    return
+                if path == "/api/notifications/read-all":
+                    db.execute("UPDATE notifications SET read_at=COALESCE(read_at,datetime('now')) WHERE recipient_id=?", (user["id"],))
+                    db.commit()
+                    return self.send_json(HTTPStatus.OK, {"ok": True})
+                notification_id = path.removeprefix("/api/notifications/").strip("/")
+                try:
+                    payload = self.read_json()
+                except ValueError as error:
+                    return self.send_json(HTTPStatus.BAD_REQUEST, {"error": str(error)})
+                read = payload.get("read")
+                if not isinstance(read, bool):
+                    return self.send_json(HTTPStatus.BAD_REQUEST, {"error": "Indica si la notificación está leída."})
+                read_at = "datetime('now')" if read else "NULL"
+                cursor = db.execute(f"UPDATE notifications SET read_at={read_at} WHERE id=? AND recipient_id=?", (notification_id, user["id"]))
+                if cursor.rowcount == 0:
+                    return self.send_json(HTTPStatus.NOT_FOUND, {"error": "No se encontró esa notificación."})
+                db.commit()
+                return self.send_json(HTTPStatus.OK, {"ok": True})
         if path.startswith("/api/posts/"):
             post_id = path.removeprefix("/api/posts/").strip("/")
             with connect_db() as db:

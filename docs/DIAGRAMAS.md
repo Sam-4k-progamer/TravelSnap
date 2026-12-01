@@ -28,6 +28,9 @@ erDiagram
     USERS ||--o{ FOLLOWS : followed_id
     USERS ||--o{ COMMENTS : escribe
     POSTS ||--o{ COMMENTS : contiene
+    USERS ||--o{ NOTIFICATIONS : recibe
+    USERS ||--o{ NOTIFICATIONS : genera
+    POSTS o|--o{ NOTIFICATIONS : referencia
 
     USERS {
         TEXT id PK
@@ -71,7 +74,17 @@ erDiagram
         TEXT user_id FK
         TEXT post_id FK
         TEXT body
+        TEXT request_key
         TEXT created_at
+    }
+    NOTIFICATIONS {
+        TEXT id PK
+        TEXT recipient_id FK
+        TEXT actor_id FK
+        TEXT post_id FK
+        TEXT type
+        TEXT created_at
+        TEXT read_at
     }
 ```
 

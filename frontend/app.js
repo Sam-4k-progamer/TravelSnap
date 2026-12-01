@@ -15,10 +15,15 @@ const app = document.querySelector('#app');
 let user = null;
 let posts = [];
 let suggestions = [];
+let notifications = [];
+let unreadNotificationCount = 0;
 let activeTab = 'feed';
 let searchTerm = '';
+let notificationsOpen = false;
 let slide = 0;
 let toastTimer;
+let searchTimer;
+let notificationTimer;
 
 async function api(path, { method = 'GET', body } = {}) {
   const options = { method, credentials: 'same-origin', headers: {} };
@@ -41,8 +46,52 @@ function esc(value = '') {
   return String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 }
 
+function newRequestKey() {
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
+}
+
 function avatar(url, name) {
   return url ? `<img class="avatar" src="${esc(url)}" alt="" />` : `<span class="avatar">${esc((name || 'V').split(' ').map(x => x[0]).slice(0, 2).join('').toUpperCase())}</span>`;
+}
+
+function notificationText(item) {
+  const action = { follow: 'empezó a seguirte', like: 'le dio me gusta a tu publicación', comment: 'comentó tu publicación' }[item.type] || 'tuvo actividad contigo';
+  return `${item.actor_name} ${action}${item.post_title ? `: “${item.post_title}”` : ''}`;
+}
+
+function notificationDate(value) {
+  const date = new Date(`${value.replace(' ', 'T')}Z`);
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleString('es-CO', { dateStyle: 'short', timeStyle: 'short' });
+}
+
+function notificationItemsHtml() {
+  if (!notifications.length) return '<p class="notification-empty">Todavía no tienes notificaciones.</p>';
+  return notifications.map(item => `<button type="button" class="notification-item ${item.read_at ? '' : 'unread'}" data-notification-id="${esc(item.id)}" data-notification-post="${esc(item.post_id || '')}" data-notification-type="${esc(item.type)}"><span class="notification-dot" aria-hidden="true"></span><span class="notification-copy"><strong>${esc(notificationText(item))}</strong><small>${esc(notificationDate(item.created_at))}</small></span></button>`).join('');
+}
+
+function notificationControl() {
+  return `<div class="notification-area"><button class="notification-trigger" type="button" data-notifications aria-expanded="${notificationsOpen}" aria-label="Notificaciones${unreadNotificationCount ? `, ${unreadNotificationCount} sin leer` : ''}"><span aria-hidden="true">🔔</span><span class="notification-label">Notificaciones</span><span class="notification-badge" data-notification-count ${unreadNotificationCount ? '' : 'hidden'}>${unreadNotificationCount > 99 ? '99+' : unreadNotificationCount}</span></button>${notificationsOpen ? `<section class="notification-panel" aria-label="Notificaciones"><div class="notification-panel-head"><strong>Notificaciones</strong>${unreadNotificationCount ? `<button type="button" data-mark-all-read>Marcar todo leído</button>` : ''}</div><div class="notification-list" id="notificationList">${notificationItemsHtml()}</div><small class="notification-hint">Se actualizan automáticamente mientras usas TravelSnap.</small></section>` : ''}</div>`;
+}
+
+async function refreshNotifications() {
+  if (!user) return;
+  try {
+    const result = await api('/api/notifications');
+    notifications = result.notifications;
+    unreadNotificationCount = result.unread_count;
+    const badge = document.querySelector('[data-notification-count]');
+    if (badge) {
+      badge.textContent = unreadNotificationCount > 99 ? '99+' : unreadNotificationCount;
+      badge.hidden = !unreadNotificationCount;
+      badge.closest('button').setAttribute('aria-label', `Notificaciones${unreadNotificationCount ? `, ${unreadNotificationCount} sin leer` : ''}`);
+    }
+    const list = document.querySelector('#notificationList');
+    if (list) list.innerHTML = notificationItemsHtml();
+    const panelHead = document.querySelector('.notification-panel-head');
+    if (panelHead) panelHead.innerHTML = `<strong>Notificaciones</strong>${unreadNotificationCount ? '<button type="button" data-mark-all-read>Marcar todo leído</button>' : ''}`;
+  } catch { /* No interrumpimos la navegación si falla una actualización periódica. */ }
 }
 
 function notify(message) {
@@ -62,20 +111,14 @@ function renderLanding() {
 }
 
 function postCard(post) {
-  return `<article class="post-card"><div class="post-top">${avatar(post.avatar, post.name)}<div><div class="post-author">${esc(post.name)}</div><div class="post-meta">@${esc(post.handle)} · ${esc(post.date)}</div></div>${post.owner === 'me' ? `<button class="post-delete" data-edit-post="${esc(post.id)}" aria-label="Editar publicación">Editar</button><button class="post-delete" data-delete="${esc(post.id)}" aria-label="Eliminar publicación" title="Eliminar publicación">Eliminar</button>` : ''}</div>
+  return `<article class="post-card" data-post-id="${esc(post.id)}"><div class="post-top">${avatar(post.avatar, post.name)}<div><div class="post-author">${esc(post.name)}</div><div class="post-meta">@${esc(post.handle)} · ${esc(post.date)}</div></div>${post.owner === 'me' ? `<button class="post-delete" data-edit-post="${esc(post.id)}" aria-label="Editar publicación">Editar</button><button class="post-delete" data-delete="${esc(post.id)}" aria-label="Eliminar publicación" title="Eliminar publicación">Eliminar</button>` : ''}</div>
   <div class="post-image-wrap"><img class="post-image" src="${esc(post.image)}" alt="${esc(post.title)}" loading="lazy"><span class="post-location">⌖ &nbsp;${esc(post.city)}, ${esc(post.country)}</span></div>
   <div class="post-content"><h2 class="post-title">${esc(post.title)}</h2><p class="post-description">${esc(post.description)}</p><div class="post-actions"><button class="action ${post.liked ? 'liked' : ''}" data-like="${esc(post.id)}">${post.liked ? '♥' : '♡'} &nbsp;${post.likes} me gusta</button><button class="action" data-comments="${esc(post.id)}">◯ &nbsp; Comentar</button><button class="action right" data-share="${esc(post.id)}">↗ &nbsp; Compartir</button></div></div></article>`;
 }
 
-function normalizePlace(value) {
-  // Normaliza mayúsculas y tildes: "Bogotá" también aparece buscando "bogota".
-  return String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('es');
-}
-
 function visibleFeedPosts() {
   if (activeTab === 'profile') return posts.filter(post => post.owner === 'me');
-  const query = normalizePlace(searchTerm.trim());
-  return query ? posts.filter(post => normalizePlace(post.city).includes(query) || normalizePlace(post.country).includes(query)) : posts;
+  return posts;
 }
 
 function postsHtml(items) {
@@ -101,7 +144,7 @@ function renderApp() {
   const visiblePosts = visibleFeedPosts();
   const isProfile = activeTab === 'profile';
   const searchBox = isProfile ? '' : `<div class="feed-search"><label for="feedSearch">Buscar publicaciones por ciudad o país</label><div class="search-controls"><input id="feedSearch" type="search" autocomplete="off" placeholder="Ej. Bogotá, Colombia o Italia" maxlength="80" value="${esc(searchTerm)}"><button type="button" id="clearSearch" class="btn btn-outline" data-clear-search ${searchTerm ? '' : 'disabled'}>Limpiar</button></div><p id="searchStatus" role="status" aria-live="polite">${searchTerm.trim() ? `${visiblePosts.length} ${visiblePosts.length === 1 ? 'publicación encontrada' : 'publicaciones encontradas'}` : ''}</p></div>`;
-  app.innerHTML = `<header class="app-nav"><div class="app-nav-inner"><a class="brand" href="#"><span class="brand-mark">✳</span>travel<span style="font-weight:400">snap</span></a><nav class="app-nav-links"><button data-tab="feed" class="${activeTab === 'feed' ? 'active' : ''}">Inicio</button><button data-tab="profile" class="${isProfile ? 'active' : ''}">Mi perfil</button></nav><div class="app-user">${avatar(null, user.name)}<div><div class="user-name">${esc(user.name)}</div><div class="quiet">Viajero/a</div></div><button class="btn btn-outline" style="padding:9px 13px;font-size:11px;margin-left:8px" data-logout>Salir</button></div></div></header>
+  app.innerHTML = `<header class="app-nav"><div class="app-nav-inner"><a class="brand" href="#"><span class="brand-mark">✳</span>travel<span style="font-weight:400">snap</span></a><nav class="app-nav-links"><button data-tab="feed" class="${activeTab === 'feed' ? 'active' : ''}">Inicio</button><button data-tab="profile" class="${isProfile ? 'active' : ''}">Mi perfil</button></nav>${notificationControl()}<div class="app-user">${avatar(null, user.name)}<div><div class="user-name">${esc(user.name)}</div><div class="quiet">Viajero/a</div></div><button class="btn btn-outline" style="padding:9px 13px;font-size:11px;margin-left:8px" data-logout>Salir</button></div></div></header>
   <div class="app-shell"><main class="app-main"><section><div class="feed-title"><div><span class="eyebrow">${isProfile ? 'Tu espacio viajero' : 'Tu dosis de inspiración'}</span><h1>${isProfile ? 'Mi perfil' : 'Explora el mundo'}</h1><p>${isProfile ? 'Tus historias de viaje, todas en un lugar.' : 'Historias frescas de viajeros como tú.'}</p></div><button class="btn" data-compose>＋ Publicar</button></div>${isProfile ? `<div class="profile-edit"><div><span class="side-label">Nombre visible</span><strong>${esc(user.name)}</strong><span class="quiet">@${esc(user.handle)}</span></div><button class="btn btn-outline" type="button" data-edit-profile>Editar nombre</button></div>` : searchBox}<div id="postList">${postsHtml(visiblePosts)}</div></section>
   <aside class="sidebar"><div class="sidebar-card"><div class="side-label">Tu perfil viajero</div><h3>¡Qué bueno verte, ${esc(user.name.split(' ')[0])}!</h3><div class="sidebar-profile">${avatar(null, user.name)}<div><div class="user-name">${esc(user.name)}</div><div class="quiet">Una historia en cada destino.</div></div></div><button class="btn btn-outline" style="width:100%;font-size:11px;padding:9px" data-tab="profile">Ver mi perfil</button></div>
   <div class="sidebar-card"><div class="side-label">Comunidad</div><h3>Viajeros para seguir</h3>${suggestions.map(person => `<div class="sidebar-profile">${avatar(person.avatar, person.name)}<div><div class="user-name">${esc(person.name)}</div><div class="quiet">@${esc(person.handle)}</div></div><button class="btn btn-outline follow" data-follow="${esc(person.handle)}">${person.followed ? 'Siguiendo' : 'Seguir'}</button></div>`).join('')}</div><div class="sidebar-card side-note"><div class="side-label">Una nota de viaje</div><p>“No todos los que vagan están perdidos.”<br><strong>— J. R. R. Tolkien</strong></p></div></aside></main></div>`;
@@ -119,10 +162,30 @@ function openEditPost(postId) {
 }
 
 async function loadAppData() {
-  const [postData, suggestionData] = await Promise.all([api('/api/posts'), api('/api/suggestions')]);
+  const query = activeTab === 'feed' && searchTerm.trim() ? `?q=${encodeURIComponent(searchTerm.trim())}` : '';
+  const [postData, suggestionData, notificationData] = await Promise.all([api(`/api/posts${query}`), api('/api/suggestions'), api('/api/notifications')]);
   posts = postData.posts;
   suggestions = suggestionData.suggestions;
+  notifications = notificationData.notifications;
+  unreadNotificationCount = notificationData.unread_count;
+  clearInterval(notificationTimer);
+  notificationTimer = setInterval(refreshNotifications, 15000);
   renderApp();
+}
+
+async function searchPosts(query) {
+  const requestId = (searchPosts.requestId || 0) + 1;
+  searchPosts.requestId = requestId;
+  const status = document.querySelector('#searchStatus');
+  if (status) status.textContent = query ? 'Buscando en las publicaciones…' : '';
+  try {
+    const data = await api(`/api/posts${query ? `?q=${encodeURIComponent(query)}` : ''}`);
+    if (requestId !== searchPosts.requestId) return;
+    posts = data.posts;
+    updatePostList();
+  } catch (error) {
+    if (requestId === searchPosts.requestId) notify(error.message);
+  }
 }
 
 function openAuth(mode) {
@@ -257,7 +320,7 @@ async function loadComments(postId) {
 async function openComments(postId) {
   const post = posts.find(item => item.id === postId);
   if (!post) return;
-  document.body.insertAdjacentHTML('beforeend', `<div class="modal-backdrop" id="modalBackdrop"><section class="modal comments-modal" role="dialog" aria-modal="true" aria-labelledby="commentsTitle"><button class="modal-close" data-close aria-label="Cerrar">×</button><span class="eyebrow">Conversación de viaje</span><h2 id="commentsTitle">Comentarios</h2><p class="comment-post-title">${esc(post.title)} · ${esc(post.city)}, ${esc(post.country)}</p><div class="comment-list" id="commentList"></div><form id="commentForm" data-post="${esc(post.id)}"><label class="field"><span>Escribe un comentario</span><textarea name="body" maxlength="1000" placeholder="Comparte una opinión o pregunta…" required></textarea></label><div class="form-error" id="commentError"></div><button class="btn" type="submit">Publicar comentario</button></form></section></div>`);
+  document.body.insertAdjacentHTML('beforeend', `<div class="modal-backdrop" id="modalBackdrop"><section class="modal comments-modal" role="dialog" aria-modal="true" aria-labelledby="commentsTitle"><button class="modal-close" data-close aria-label="Cerrar">×</button><span class="eyebrow">Conversación de viaje</span><h2 id="commentsTitle">Comentarios</h2><p class="comment-post-title">${esc(post.title)} · ${esc(post.city)}, ${esc(post.country)}</p><div class="comment-list" id="commentList"></div><form id="commentForm" data-post="${esc(post.id)}"><input type="hidden" name="request_key" value="${newRequestKey()}"><label class="field"><span>Escribe un comentario</span><textarea name="body" maxlength="1000" placeholder="Comparte una opinión o pregunta…" required></textarea></label><div class="form-error" id="commentError"></div><button class="btn" type="submit">Publicar comentario</button></form></section></div>`);
   await loadComments(postId);
 }
 
@@ -282,12 +345,44 @@ document.addEventListener('click', async event => {
   if (event.target.closest('[data-close]') || event.target.id === 'modalBackdrop') return document.querySelector('#modalBackdrop')?.remove();
   const switchButton = event.target.closest('[data-switch]');
   if (switchButton) { const mode = switchButton.dataset.switch; document.querySelector('#modalBackdrop').remove(); return openAuth(mode); }
+  if (event.target.closest('[data-notifications]')) {
+    notificationsOpen = !notificationsOpen;
+    if (notificationsOpen) await refreshNotifications();
+    renderApp();
+    return;
+  }
+  if (event.target.closest('[data-mark-all-read]')) {
+    try { await api('/api/notifications/read-all', { method: 'PATCH' }); await refreshNotifications(); renderApp(); }
+    catch (error) { notify(error.message); }
+    return;
+  }
+  const notificationButton = event.target.closest('[data-notification-id]');
+  if (notificationButton) {
+    const item = notifications.find(notification => notification.id === notificationButton.dataset.notificationId);
+    if (!item) return;
+    try {
+      if (!item.read_at) await api(`/api/notifications/${encodeURIComponent(item.id)}`, { method: 'PATCH', body: { read: true } });
+      notificationsOpen = false;
+      if (item.post_id) {
+        activeTab = 'feed';
+        searchTerm = '';
+        await loadAppData();
+        const card = document.querySelector(`[data-post-id="${CSS.escape(item.post_id)}"]`);
+        card?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        if (item.type === 'comment') openComments(item.post_id);
+      } else {
+        await loadAppData();
+        notify(`${item.actor_name} empezó a seguirte.`);
+      }
+    } catch (error) { notify(error.message); }
+    return;
+  }
   const dot = event.target.closest('[data-slide]');
   if (dot) return setSlide(Number(dot.dataset.slide));
   const tab = event.target.closest('[data-tab]');
   if (tab) { activeTab = tab.dataset.tab; try { await loadAppData(); } catch (error) { notify(error.message); } return; }
   if (event.target.closest('[data-logout]')) {
-    try { await api('/api/logout', { method: 'POST', body: {} }); user = null; posts = []; suggestions = []; renderLanding(); notify('Sesión cerrada. ¡Hasta el próximo viaje!'); }
+    try { await api('/api/logout', { method: 'POST', body: {} }); user = null; posts = []; suggestions = []; notifications = []; unreadNotificationCount = 0; clearInterval(notificationTimer); renderLanding(); notify('Sesión cerrada. ¡Hasta el próximo viaje!'); }
     catch (error) { notify(error.message); }
     return;
   }
@@ -299,7 +394,8 @@ document.addEventListener('click', async event => {
     searchTerm = '';
     const search = document.querySelector('#feedSearch');
     if (search) { search.value = ''; search.focus(); }
-    updatePostList();
+    clearTimeout(searchTimer);
+    await searchPosts('');
     return;
   }
   const backToPost = event.target.closest('[data-post-back]');
@@ -367,7 +463,8 @@ document.addEventListener('click', async event => {
 document.addEventListener('input', event => {
   if (event.target.id === 'feedSearch') {
     searchTerm = event.target.value;
-    updatePostList();
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => searchPosts(searchTerm.trim()), 250);
   }
 });
 
@@ -475,14 +572,21 @@ document.addEventListener('submit', async event => {
     const form = event.target;
     const postId = form.dataset.post;
     const body = String(new FormData(form).get('body') || '').trim();
+    const requestKey = String(new FormData(form).get('request_key') || '');
+    const submitButton = form.querySelector('button[type="submit"]');
+    submitButton.disabled = true;
     try {
-      await api(`/api/posts/${encodeURIComponent(postId)}/comments`, { method: 'POST', body: { body } });
+      await api(`/api/posts/${encodeURIComponent(postId)}/comments`, { method: 'POST', body: { body, request_key: requestKey } });
       form.reset();
+      form.querySelector('[name="request_key"]').value = newRequestKey();
       await loadComments(postId);
+      await refreshNotifications();
       notify('Comentario publicado.');
     } catch (error) {
       const target = document.querySelector('#commentError');
       if (target) target.textContent = error.message;
+    } finally {
+      if (submitButton.isConnected) submitButton.disabled = false;
     }
   }
 });

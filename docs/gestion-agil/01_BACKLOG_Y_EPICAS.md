@@ -58,7 +58,7 @@ Prioridad: **P0** esencial para el prototipo seguro; **P1** funcionalidad princi
 | 32 | E02 | Editar nombre, biografía y foto de perfil propios. | API/UX | P1 | Parcial: solo nombre visible |
 | 33 | E03 | Abrir vista individual de una publicación. | UX/API | P1 | Pendiente |
 | 34 | E05 | Personalizar feed priorizando cuentas seguidas. | API | P2 | Pendiente |
-| 35 | E05 | Buscar publicaciones por destinos y palabras clave. | API/UX | P1 | Parcial: filtro cliente por ciudad/país cargados |
+| 35 | E05 | Buscar publicaciones por destinos y palabras clave. | API/UX | P1 | Hecho: búsqueda desde API en ciudad, país, título y descripción, sin distinguir tildes |
 | 36 | E05 | Paginar feed para limitar filas por solicitud. | Técnico/API | P1 | Pendiente |
 | 37 | E03 | Editar y borrar publicaciones propias con control de propiedad. | API/UX | P1 | Hecho |
 | 38 | E06 | Derivar contraseñas con sales individuales y algoritmo resistente. | Seguridad | P0 | Hecho: PBKDF2-HMAC-SHA256 |
@@ -75,7 +75,7 @@ Prioridad: **P0** esencial para el prototipo seguro; **P1** funcionalidad princi
 | 49 | E07 | Desplegar y comprobar frontend, backend y datos. | Operación | P3 | Pendiente |
 | 50 | E07 | Registrar errores y monitorear disponibilidad. | Operación | P2 | Parcial: log HTTP en consola, sin alertas |
 | 51 | E07 | Documentar arquitectura, esquema, API, instalación y uso. | Documentación | P1 | Hecho para prototipo académico |
-| 52 | E07 | Acordar mantenimiento y evolución del producto. | Proceso | P2 | Parcial: guía inicial, faltan responsables/calendario |
+| 52 | E07 | Acordar mantenimiento y evolución del producto. | Proceso | P2 | Hecho: proceso y asignación de responsable por tarea definidos en MANTENIMIENTO.md |
 
 ## Tareas técnicas transversales
 

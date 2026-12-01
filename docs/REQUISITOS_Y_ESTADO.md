@@ -134,7 +134,7 @@ Escala: prioridad **P0** bloquea seguridad o uso básico; **P1** aporta el núcl
 | 32 | Parcial | PATCH permite cambiar nombre; no biografía/avatar u otros datos. |
 | 33 | Pendiente | No hay vista ni endpoint de detalle individual dedicado. |
 | 34 | Pendiente | El feed es cronológico global, no prioriza seguidos. |
-| 35 | Parcial | Filtro cliente por ciudad/país en los posts ya cargados; no consulta servidor/títulos/descripción. |
+| 35 | Hecho | API busca en ciudad, país, título y descripción de todas las publicaciones; ignora tildes y mayúsculas. |
 | 36 | Pendiente | API devuelve todas las publicaciones; no hay cursor/limit. |
 | 37 | Hecho | Edición y borrado propios validan sesión y propiedad; los campos editables se validan en cliente y servidor. |
 | 38 | Hecho | PBKDF2-HMAC-SHA256, sal individual aleatoria de 16 bytes y 310.000 iteraciones. |
@@ -151,7 +151,7 @@ Escala: prioridad **P0** bloquea seguridad o uso básico; **P1** aporta el núcl
 | 49 | Pendiente | No está desplegado; SQLite es local. |
 | 50 | Parcial | Accesos HTTP se imprimen a consola; no hay log persistente, métricas ni alertas. |
 | 51 | Hecho para el prototipo | README, instalación, API, requisitos, historias, arquitectura, esquema, ER, pruebas y límites están documentados. |
-| 52 | Parcial | Hay un procedimiento inicial en `MANTENIMIENTO.md`; faltan responsables y calendario operativo del equipo. |
+| 52 | Hecho para el proceso del prototipo | `MANTENIMIENTO.md` define revisión, ramas, CI, asignación de responsable por sprint, respaldos y respuesta ante fallos; tareas de producción siguen pendientes en sus issues. |
 
 ## 7. Decisiones y límites de alcance
 

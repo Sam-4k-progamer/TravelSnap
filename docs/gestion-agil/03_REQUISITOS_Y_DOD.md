@@ -18,10 +18,11 @@
 | RF-06 | El viajero puede leer y escribir comentarios ligados a la publicación y cuenta correctas. | 20, 27 | P1 |
 | RF-07 | El viajero puede dar/quitar un like, con una relación única y contador coherente. | 11, 28 | P1 |
 | RF-08 | El viajero puede seguir/dejar de seguir otras cuentas sin duplicar relaciones ni seguirse a sí mismo. | 11, 29 | P1 |
-| RF-09 | El viajero puede buscar publicaciones y obtener feed con orden/carga definidos. | 18, 34, 35, 36 | P1 |
+| RF-09 | El viajero puede buscar publicaciones por destino o palabras del contenido y obtener feed con orden/carga definidos. | 18, 34, 35, 36 | P1 |
 | RF-10 | La API valida entradas, sesión, autorización y propiedad antes de mutar información. | 30, 40 | P0 |
 | RF-11 | El sistema recibe y conserva fotos en un almacenamiento acordado. | 31 | P2 |
 | RF-12 | El equipo puede instalar, operar, respaldar y recuperar la aplicación según el entorno aprobado. | 46–52 | P2/P3 |
+| RF-13 | El viajero puede recibir notificaciones internas por nuevos seguidores, comentarios y likes, y marcar avisos como leídos. | HU20 / issue #56 | P1 |
 
 ## Requerimientos no funcionales
 

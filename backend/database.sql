@@ -1,5 +1,5 @@
 -- TravelSnap: esquema SQL de la base SQLite.
--- Ejecutar desde la carpeta del proyecto con: sqlite3 data/travelsnap.sqlite3 ".read database.sql"
+-- Ejecutar desde la carpeta del proyecto con: sqlite3 data/travelsnap.sqlite3 ".read backend/database.sql"
 
 PRAGMA foreign_keys = ON;
 PRAGMA journal_mode = WAL;
@@ -56,8 +56,21 @@ CREATE TABLE IF NOT EXISTS comments (
     user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     post_id TEXT NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
     body TEXT NOT NULL CHECK (length(body) BETWEEN 1 AND 1000),
+    request_key TEXT,
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+CREATE TABLE IF NOT EXISTS notifications (
+    id TEXT PRIMARY KEY,
+    recipient_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    actor_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    post_id TEXT REFERENCES posts(id) ON DELETE SET NULL,
+    type TEXT NOT NULL CHECK (type IN ('follow', 'comment', 'like')),
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    read_at TEXT
+);
+CREATE INDEX IF NOT EXISTS notifications_recipient_created
+    ON notifications(recipient_id, created_at DESC, id DESC);
 
 -- Perfiles ficticios para que el feed de demostración tenga contenido inicial.
 INSERT OR IGNORE INTO users(id, name, email, handle, avatar) VALUES
