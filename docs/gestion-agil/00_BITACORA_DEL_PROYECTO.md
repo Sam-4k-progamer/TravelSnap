@@ -43,3 +43,33 @@ Trabajamos en el proyecto **Samuel Arias, Santiago Mejía, Juan Sebastián Molin
 - Adjuntar evidencia de aceptación por historia, además del resultado automático de CI.
 - Confirmar el acceso al repositorio de los cuatro integrantes.
 - Si se confirma el intercambio de proyecto, registrar la decisión, el nuevo alcance y los cambios al backlog antes de continuar.
+
+## Plantilla para sesiones de seguimiento
+
+Utilizamos esta plantilla al finalizar cada sesión de seguimiento. Registramos únicamente la información acordada por el equipo y actualizamos el backlog cuando una tarea cambia de estado.
+
+### Registro de sesión
+
+- **Fecha:**
+- **Participantes:**
+- **Temas tratados:**
+- **Avances revisados:**
+- **Acuerdos alcanzados:**
+
+### Responsables y tareas pendientes
+
+| Tarea o actividad | Responsable | Fecha acordada | Estado |
+|---|---|---|---|
+| | | | Pendiente |
+
+### Seguimiento de acuerdos
+
+- **Decisiones que deben documentarse:**
+- **Issues o historias relacionadas:**
+- **Cambios en el backlog:**
+- **Evidencias disponibles:**
+- **Impedimentos o dudas pendientes:**
+
+### Cierre de la sesión
+
+Al terminar la sesión, se actualiza esta bitácora con los acuerdos alcanzados y los responsables definidos. Si una tarea cambia de estado, se actualiza su registro en el backlog y se enlaza la evidencia disponible. Los acuerdos relacionados con la planeación de un sprint también se reflejan en el acta correspondiente.
