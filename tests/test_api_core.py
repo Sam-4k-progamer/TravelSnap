@@ -1,5 +1,6 @@
 """Pruebas de integración HTTP + SQLite para los flujos sociales centrales."""
 
+import hashlib
 import json
 import sys
 import tempfile
@@ -130,6 +131,20 @@ class CoreApiIntegrationTests(unittest.TestCase):
         own_post = next(post for post in feed["posts"] if post["id"] == created["id"])
         self.assertEqual(own_post["title"], "Título corregido")
 
+
+    def test_expired_session_is_rejected_and_cleaned_on_login(self):
+        user, _ = self.register("expired")
+        token = "token-de-prueba-vencido"
+        digest = hashlib.sha256(token.encode("utf-8")).hexdigest()
+        with server.connect_db() as db:
+            db.execute("INSERT INTO sessions(token_hash,user_id,expires_at) VALUES(?,?,?)", (digest, user["id"], 1))
+        status, _, _ = self.req("/api/me", cookie=f"{server.SESSION_COOKIE}={token}")
+        self.assertEqual(status, 401)
+        status, _, _ = self.req("/api/login", "POST", {"email": "travelerexpired@example.test", "password": "Password123!"})
+        self.assertEqual(status, 200)
+        with server.connect_db() as db:
+            count = db.execute("SELECT COUNT(*) FROM sessions WHERE token_hash=?", (digest,)).fetchone()[0]
+        self.assertEqual(count, 0)
 
 if __name__ == "__main__":
     unittest.main()

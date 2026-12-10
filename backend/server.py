@@ -155,6 +155,7 @@ class TravelSnapHandler(SimpleHTTPRequestHandler):
         return user
 
     def create_session(self, db: sqlite3.Connection, user_id: str) -> str:
+        db.execute("DELETE FROM sessions WHERE expires_at < ?", (int(time.time()),))
         token = secrets.token_urlsafe(32)
         digest = hashlib.sha256(token.encode("utf-8")).hexdigest()
         db.execute("INSERT INTO sessions(token_hash,user_id,expires_at) VALUES(?,?,?)", (digest, user_id, int(time.time()) + SESSION_TTL))
