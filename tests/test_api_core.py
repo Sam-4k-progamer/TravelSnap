@@ -146,5 +146,27 @@ class CoreApiIntegrationTests(unittest.TestCase):
             count = db.execute("SELECT COUNT(*) FROM sessions WHERE token_hash=?", (digest,)).fetchone()[0]
         self.assertEqual(count, 0)
 
+    def test_create_post_requires_session_valid_fields_and_links_author(self):
+        payload = {
+            "image": "https://images.example.test/playa.jpg",
+            "title": "Atardecer",
+            "description": "Una tarde en la playa",
+            "city": "Cartagena",
+            "country": "Colombia",
+        }
+        status, _, _ = self.req("/api/posts", "POST", payload)
+        self.assertEqual(status, 401)
+        user, cookie = self.register("createpost")
+        status, _, _ = self.req("/api/posts", "POST", payload | {"title": "   "}, cookie)
+        self.assertEqual(status, 400)
+        status, _, _ = self.req("/api/posts", "POST", payload | {"image": "http://inseguro.example.test/foto.jpg"}, cookie)
+        self.assertEqual(status, 400)
+        status, created, _ = self.req("/api/posts", "POST", payload, cookie)
+        self.assertEqual(status, 201)
+        status, feed, _ = self.req("/api/posts", cookie=cookie)
+        post = next(item for item in feed["posts"] if item["id"] == created["id"])
+        self.assertEqual(post["owner"], "me")
+        self.assertEqual(post["handle"], user["handle"])
+
 if __name__ == "__main__":
     unittest.main()
