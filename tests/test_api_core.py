@@ -189,5 +189,59 @@ class CoreApiIntegrationTests(unittest.TestCase):
         status, _, _ = self.req("/api/posts", "POST", payload, cookie)
         self.assertEqual(status, 400)
 
+    def test_users_can_only_view_their_own_notifications(self):
+        actor, actor_cookie = self.register("notificationactor")
+        target, target_cookie = self.register("notificationtarget")
+
+        status, _, _ = self.req(
+            f"/api/follows/{target['handle']}", "POST", {}, actor_cookie
+        )
+        self.assertEqual(status, 200)
+
+        status, target_data, _ = self.req(
+            "/api/notifications", cookie=target_cookie
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(len(target_data["notifications"]), 1)
+        self.assertEqual(
+            target_data["notifications"][0]["actor_handle"], actor["handle"]
+        )
+
+        status, actor_data, _ = self.req(
+            "/api/notifications", cookie=actor_cookie
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(actor_data["notifications"], [])
+
+    def test_users_cannot_modify_other_users_notifications(self):
+        actor, actor_cookie = self.register("notificationactor2")
+        target, target_cookie = self.register("notificationtarget2")
+
+        status, _, _ = self.req(
+            f"/api/follows/{target['handle']}", "POST", {}, actor_cookie
+        )
+        self.assertEqual(status, 200)
+
+        status, data, _ = self.req(
+            "/api/notifications", cookie=target_cookie
+        )
+        self.assertEqual(status, 200)
+
+        notification_id = data["notifications"][0]["id"]
+
+        status, _, _ = self.req(
+            f"/api/notifications/{notification_id}",
+            "PATCH",
+            {"read": True},
+            actor_cookie,
+        )
+        self.assertEqual(status, 404)
+
+        status, updated_data, _ = self.req(
+            "/api/notifications", cookie=target_cookie
+        )
+        self.assertEqual(status, 200)
+        self.assertIsNone(updated_data["notifications"][0]["read_at"])
+
 if __name__ == "__main__":
     unittest.main()
