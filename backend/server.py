@@ -250,7 +250,10 @@ class TravelSnapHandler(SimpleHTTPRequestHandler):
                 return self.send_json(HTTPStatus.BAD_REQUEST, {"error": "Revisa el formato del correo electrónico."})
             with connect_db() as db:
                 if path == "/api/register":
-                    name = str(payload.get("name", "")).strip()
+                    name = payload.get("name")
+                    if not isinstance(name, str):
+                        return self.send_json(HTTPStatus.BAD_REQUEST, {"error": "El nombre debe ser un texto válido."})
+                    name = name.strip()
                     if len(name) < 2 or len(name) > 80:
                         return self.send_json(HTTPStatus.BAD_REQUEST, {"error": "Escribe un nombre de entre 2 y 80 caracteres."})
                     handle_base = re.sub(r"[^a-z0-9_]+", "_", email.split("@", 1)[0])[:24].strip("_") or "viajero"
@@ -292,11 +295,18 @@ class TravelSnapHandler(SimpleHTTPRequestHandler):
                 if user is None:
                     return
                 image = payload.get("image", "")
-                title = str(payload.get("title", "")).strip()
-                description = str(payload.get("description", "")).strip()
-                city = str(payload.get("city", "")).strip()
-                country = str(payload.get("country", "")).strip()
-                if not valid_image_url(image) or not (1 <= len(title) <= 90) or not (1 <= len(description) <= 300) or not (1 <= len(city) <= 80) or not (1 <= len(country) <= 80):
+                title = payload.get("title")
+                description = payload.get("description")
+                city = payload.get("city")
+                country = payload.get("country")
+
+                values = (title, description, city, country)
+                if not valid_image_url(image) or any(not isinstance(value, str) for value in values):
+                    return self.send_json(HTTPStatus.BAD_REQUEST, {"error": "Revisa la foto y los campos de la publicación."})
+
+                title, description, city, country = (value.strip() for value in values)
+
+                if not (1 <= len(title) <= 90) or not (1 <= len(description) <= 300) or not (1 <= len(city) <= 80) or not (1 <= len(country) <= 80):
                     return self.send_json(HTTPStatus.BAD_REQUEST, {"error": "Revisa la foto y los campos de la publicación."})
                 post_id = secrets.token_hex(12)
                 db.execute("INSERT INTO posts(id,user_id,image_url,title,description,city,country,display_date) VALUES(?,?,?,?,?,?,?,'ahora')",

@@ -168,5 +168,26 @@ class CoreApiIntegrationTests(unittest.TestCase):
         self.assertEqual(post["owner"], "me")
         self.assertEqual(post["handle"], user["handle"])
 
+    def test_registration_rejects_non_string_name(self):
+        payload = {
+            "name": ["Nombre inválido"],
+            "email": "invalidname@example.test",
+            "password": "Password123!",
+        }
+        status, _, _ = self.req("/api/register", "POST", payload)
+        self.assertEqual(status, 400)
+
+    def test_create_post_rejects_non_string_fields(self):
+        _, cookie = self.register("invalidpost")
+        payload = {
+            "image": "https://images.example.test/playa.jpg",
+            "title": ["Título inválido"],
+            "description": "Una tarde en la playa",
+            "city": "Cartagena",
+            "country": "Colombia",
+        }
+        status, _, _ = self.req("/api/posts", "POST", payload, cookie)
+        self.assertEqual(status, 400)
+
 if __name__ == "__main__":
     unittest.main()
