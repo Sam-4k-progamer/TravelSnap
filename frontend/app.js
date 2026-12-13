@@ -144,10 +144,10 @@ function renderApp() {
   const visiblePosts = visibleFeedPosts();
   const isProfile = activeTab === 'profile';
   const searchBox = isProfile ? '' : `<div class="feed-search"><label for="feedSearch">Buscar publicaciones por ciudad o país</label><div class="search-controls"><input id="feedSearch" type="search" autocomplete="off" placeholder="Ej. Bogotá, Colombia o Italia" maxlength="80" value="${esc(searchTerm)}"><button type="button" id="clearSearch" class="btn btn-outline" data-clear-search ${searchTerm ? '' : 'disabled'}>Limpiar</button></div><p id="searchStatus" role="status" aria-live="polite">${searchTerm.trim() ? `${visiblePosts.length} ${visiblePosts.length === 1 ? 'publicación encontrada' : 'publicaciones encontradas'}` : ''}</p></div>`;
-  app.innerHTML = `<header class="app-nav"><div class="app-nav-inner"><a class="brand" href="#"><span class="brand-mark">✳</span>travel<span style="font-weight:400">snap</span></a><nav class="app-nav-links"><button data-tab="feed" class="${activeTab === 'feed' ? 'active' : ''}">Inicio</button><button data-tab="profile" class="${isProfile ? 'active' : ''}">Mi perfil</button></nav>${notificationControl()}<div class="app-user">${avatar(null, user.name)}<div><div class="user-name">${esc(user.name)}</div><div class="quiet">Viajero/a</div></div><button class="btn btn-outline" style="padding:9px 13px;font-size:11px;margin-left:8px" data-logout>Salir</button></div></div></header>
-  <div class="app-shell"><main class="app-main"><section><div class="feed-title"><div><span class="eyebrow">${isProfile ? 'Tu espacio viajero' : 'Tu dosis de inspiración'}</span><h1>${isProfile ? 'Mi perfil' : 'Explora el mundo'}</h1><p>${isProfile ? 'Tus historias de viaje, todas en un lugar.' : 'Historias frescas de viajeros como tú.'}</p></div><button class="btn" data-compose>＋ Publicar</button></div>${isProfile ? `<div class="profile-edit"><div><span class="side-label">Nombre visible</span><strong>${esc(user.name)}</strong><span class="quiet">@${esc(user.handle)}</span></div><button class="btn btn-outline" type="button" data-edit-profile>Editar nombre</button></div>` : searchBox}<div id="postList">${postsHtml(visiblePosts)}</div></section>
+  app.innerHTML = `<header class="app-nav"><div class="app-nav-inner"><a class="brand" href="#"><span class="brand-mark">✳</span>travel<span style="font-weight:400">snap</span></a><nav class="app-nav-links"><button data-tab="feed" class="${activeTab === 'feed' ? 'active' : ''}">Inicio</button><button data-tab="profile" class="${isProfile ? 'active' : ''}">Mi perfil</button>${user.role === 'admin' ? `<button data-tab="admin" class="${activeTab === 'admin' ? 'active' : ''}">Admin</button>` : ''}</nav>${notificationControl()}<div class="app-user">${avatar(null, user.name)}<div><div class="user-name">${esc(user.name)}</div><div class="quiet">${user.role === 'admin' ? 'Administrador' : 'Viajero/a'}</div></div><button class="btn btn-outline" style="padding:9px 13px;font-size:11px;margin-left:8px" data-logout>Salir</button></div></div></header>
+  ${activeTab === 'admin' ? adminHtml() : `  <div class="app-shell"><main class="app-main"><section><div class="feed-title"><div><span class="eyebrow">${isProfile ? 'Tu espacio viajero' : 'Tu dosis de inspiración'}</span><h1>${isProfile ? 'Mi perfil' : 'Explora el mundo'}</h1><p>${isProfile ? 'Tus historias de viaje, todas en un lugar.' : 'Historias frescas de viajeros como tú.'}</p></div><button class="btn" data-compose>＋ Publicar</button></div>${isProfile ? `<div class="profile-edit"><div><span class="side-label">Nombre visible</span><strong>${esc(user.name)}</strong><span class="quiet">@${esc(user.handle)}</span></div><button class="btn btn-outline" type="button" data-edit-profile>Editar nombre</button></div>` : searchBox}<div id="postList">${postsHtml(visiblePosts)}</div></section>
   <aside class="sidebar"><div class="sidebar-card"><div class="side-label">Tu perfil viajero</div><h3>¡Qué bueno verte, ${esc(user.name.split(' ')[0])}!</h3><div class="sidebar-profile">${avatar(null, user.name)}<div><div class="user-name">${esc(user.name)}</div><div class="quiet">Una historia en cada destino.</div></div></div><button class="btn btn-outline" style="width:100%;font-size:11px;padding:9px" data-tab="profile">Ver mi perfil</button></div>
-  <div class="sidebar-card"><div class="side-label">Comunidad</div><h3>Viajeros para seguir</h3>${suggestions.map(person => `<div class="sidebar-profile">${avatar(person.avatar, person.name)}<div><div class="user-name">${esc(person.name)}</div><div class="quiet">@${esc(person.handle)}</div></div><button class="btn btn-outline follow" data-follow="${esc(person.handle)}">${person.followed ? 'Siguiendo' : 'Seguir'}</button></div>`).join('')}</div><div class="sidebar-card side-note"><div class="side-label">Una nota de viaje</div><p>“No todos los que vagan están perdidos.”<br><strong>— J. R. R. Tolkien</strong></p></div></aside></main></div>`;
+  <div class="sidebar-card"><div class="side-label">Comunidad</div><h3>Viajeros para seguir</h3>${suggestions.map(person => `<div class="sidebar-profile">${avatar(person.avatar, person.name)}<div><div class="user-name">${esc(person.name)}</div><div class="quiet">@${esc(person.handle)}</div></div><button class="btn btn-outline follow" data-follow="${esc(person.handle)}">${person.followed ? 'Siguiendo' : 'Seguir'}</button></div>`).join('')}</div><div class="sidebar-card side-note"><div class="side-label">Una nota de viaje</div><p>“No todos los que vagan están perdidos.”<br><strong>— J. R. R. Tolkien</strong></p></div></aside></main></div>`}`;
 }
 
 function openEditProfile() {
@@ -155,8 +155,8 @@ function openEditProfile() {
   document.querySelector('#editProfileForm [name="name"]').focus();
 }
 
-function openEditPost(postId) {
-  const post = posts.find(item => item.id === postId && item.owner === 'me');
+function openEditPost(postId, source = posts) {
+  const post = source.find(item => item.id === postId && (item.owner === 'me' || user.role === 'admin'));
   if (!post) return;
   document.body.insertAdjacentHTML('beforeend', `<div class="modal-backdrop" id="modalBackdrop"><section class="modal compose-modal" role="dialog" aria-modal="true" aria-labelledby="editPostTitle"><button class="modal-close" data-close aria-label="Cerrar">×</button><span class="eyebrow">Tu historia</span><h2 id="editPostTitle">Editar publicación</h2><form id="editPostForm" data-post="${esc(post.id)}"><label class="field"><span>URL HTTPS de la fotografía</span><input name="image" type="url" required maxlength="2048" value="${esc(post.image)}"></label><label class="field"><span>Título</span><input name="title" required maxlength="90" value="${esc(post.title)}"></label><label class="field"><span>Descripción</span><textarea name="description" required maxlength="300">${esc(post.description)}</textarea></label><div class="post-place-fields"><label class="field"><span>Ciudad</span><input name="city" required maxlength="80" value="${esc(post.city)}"></label><label class="field"><span>País</span><input name="country" required maxlength="80" value="${esc(post.country)}"></label></div><div class="form-error" id="editPostError" role="alert"></div><button class="btn" type="submit">Guardar cambios</button></form></section></div>`);
 }
@@ -165,6 +165,7 @@ async function loadAppData() {
   const query = activeTab === 'feed' && searchTerm.trim() ? `?q=${encodeURIComponent(searchTerm.trim())}` : '';
   const [postData, suggestionData, notificationData] = await Promise.all([api(`/api/posts${query}`), api('/api/suggestions'), api('/api/notifications')]);
   posts = postData.posts;
+  if (activeTab === 'admin') adminData = await api('/api/admin/overview');
   suggestions = suggestionData.suggestions;
   notifications = notificationData.notifications;
   unreadNotificationCount = notificationData.unread_count;
@@ -382,7 +383,7 @@ document.addEventListener('click', async event => {
   const tab = event.target.closest('[data-tab]');
   if (tab) { activeTab = tab.dataset.tab; try { await loadAppData(); } catch (error) { notify(error.message); } return; }
   if (event.target.closest('[data-logout]')) {
-    try { await api('/api/logout', { method: 'POST', body: {} }); user = null; posts = []; suggestions = []; notifications = []; unreadNotificationCount = 0; clearInterval(notificationTimer); renderLanding(); notify('Sesión cerrada. ¡Hasta el próximo viaje!'); }
+    try { await api('/api/logout', { method: 'POST', body: {} }); user = null; activeTab = 'feed'; adminData = null; posts = []; suggestions = []; notifications = []; unreadNotificationCount = 0; clearInterval(notificationTimer); renderLanding(); notify('Sesión cerrada. ¡Hasta el próximo viaje!'); }
     catch (error) { notify(error.message); }
     return;
   }
@@ -527,7 +528,7 @@ document.addEventListener('submit', async event => {
     try {
       const result = await api(register ? '/api/register' : '/api/login', { method: 'POST', body: payload });
       user = result.user;
-      activeTab = 'feed';
+      activeTab = user.role === 'admin' ? 'admin' : 'feed';
       document.querySelector('#modalBackdrop').remove();
       await loadAppData();
       notify(register ? '¡Tu cuenta quedó guardada en TravelSnap!' : '¡Qué bueno tenerte de vuelta!');
@@ -599,6 +600,7 @@ async function initialize() {
   try {
     const result = await api('/api/me');
     user = result.user;
+    if (user.role === 'admin') activeTab = 'admin';
     await loadAppData();
   } catch (error) {
     if (error.status !== 401) notify('No se pudo conectar con TravelSnap. Comprueba que el servidor esté activo.');

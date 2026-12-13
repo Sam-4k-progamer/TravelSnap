@@ -34,6 +34,7 @@ jobs:
         run: |
           python -m py_compile backend/server.py backend/backup_database.py
           node --check frontend/app.js
+          node --check frontend/admin.js
 
       - name: Guardar salida de pruebas como evidencia
         if: always()

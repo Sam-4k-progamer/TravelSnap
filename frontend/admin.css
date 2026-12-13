@@ -1,0 +1,27 @@
+.admin-layout{display:grid;grid-template-columns:200px minmax(0,1fr);gap:32px;max-width:1320px;margin:auto;padding:32px 38px 80px}
+.admin-menu{display:flex;flex-direction:column;gap:5px;align-self:start}
+.admin-menu button{border:0;background:none;color:var(--muted);text-align:left;padding:11px 14px;border-radius:7px;font-weight:600;font-size:13px}
+.admin-menu button.active{background:var(--green);color:#fff}
+.admin-content h1{font-weight:500;font-size:32px;margin-bottom:22px}
+.admin-content h2{font-weight:500;font-size:22px;margin:30px 0 14px}
+.admin-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.admin-kpis div,.admin-table-wrap,.admin-empty{background:#fff;border:1px solid var(--line);border-radius:7px}
+.admin-kpis div{padding:18px}.admin-kpis span{font-size:12px;color:var(--muted)}.admin-kpis strong{display:block;font-size:30px;margin-top:6px}
+.admin-empty{padding:28px;text-align:center;color:var(--muted)}
+.admin-table-wrap{overflow-x:auto}
+.admin-table{width:100%;min-width:620px;border-collapse:collapse;font-size:12px}
+.admin-table th,.admin-table td{text-align:left;padding:12px 14px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.admin-table small{display:block;color:var(--muted)}
+.admin-post{display:flex;align-items:center;gap:10px;min-width:190px}.admin-post img{width:52px;height:42px;object-fit:cover;border-radius:4px}
+.admin-actions{display:flex;gap:6px}.admin-table .post-delete{margin:0}
+@media(max-width:780px){.admin-layout{grid-template-columns:minmax(0,1fr);gap:16px;padding:20px 14px 60px}.admin-menu{flex-direction:row;overflow-x:auto}.admin-kpis{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:680px){
+.app-nav-inner:has([data-tab=admin]) .brand{font-size:0;gap:0}
+.app-nav-inner:has([data-tab=admin]) .app-nav-links{margin-left:10px;gap:9px;white-space:nowrap}
+.app-nav-inner:has([data-tab=admin]) .avatar{display:none}
+.app-user .btn{margin-left:0!important}
+.admin-table{min-width:560px}
+.admin-table th:last-child,.admin-table td:last-child{position:sticky;right:0;background:#fff;box-shadow:-6px 0 10px #193d320d}
+.admin-actions{flex-direction:column}
+}
+.admin-table th:last-child,.admin-table .post-delete{white-space:nowrap;overflow-wrap:normal}

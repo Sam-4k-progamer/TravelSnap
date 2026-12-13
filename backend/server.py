@@ -29,6 +29,9 @@ SESSION_COOKIE = "travelsnap_session"
 SESSION_TTL = 60 * 60 * 24 * 14
 PASSWORD_ROUNDS = 310_000
 MAX_BODY = 64 * 1024
+# Cuenta administradora inicial (solo se crea si no existe ningún administrador).
+ADMIN_EMAIL = os.environ.get("TRAVELSNAP_ADMIN_EMAIL", "admin@travelsnap.demo").strip().lower()
+ADMIN_PASSWORD = os.environ.get("TRAVELSNAP_ADMIN_PASSWORD", "Admin12345!")
 
 
 def normalize_search(value: str) -> str:
@@ -61,10 +64,28 @@ def init_db() -> None:
             db.execute("ALTER TABLE comments ADD COLUMN request_key TEXT")
         db.execute("CREATE UNIQUE INDEX IF NOT EXISTS comments_user_request ON comments(user_id,request_key) WHERE request_key IS NOT NULL")
         db.execute("DELETE FROM sessions WHERE expires_at < ?", (int(time.time()),))
+        user_columns = {row["name"] for row in db.execute("PRAGMA table_info(users)")}
+        if "role" not in user_columns:
+            db.execute("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'user'")
+        ensure_admin(db)
+
+
+def ensure_admin(db: sqlite3.Connection) -> None:
+    if db.execute("SELECT 1 FROM users WHERE role='admin'").fetchone():
+        return
+    if db.execute("SELECT 1 FROM users WHERE email=?", (ADMIN_EMAIL,)).fetchone():
+        print(f"Aviso: {ADMIN_EMAIL} ya es una cuenta normal; define TRAVELSNAP_ADMIN_EMAIL con otro correo.")
+        return
+    handle = "admin"
+    while db.execute("SELECT 1 FROM users WHERE handle=?", (handle,)).fetchone():
+        handle += "_ts"
+    salt, password_hash = hash_password(ADMIN_PASSWORD)
+    db.execute("INSERT INTO users(id,name,email,handle,password_salt,password_hash,role) VALUES(?,?,?,?,?,?,'admin')",
+               (secrets.token_hex(16), "Administrador", ADMIN_EMAIL, handle, salt, password_hash))
 
 
 def user_payload(row: sqlite3.Row) -> dict:
-    return {"id": row["id"], "name": row["name"], "email": row["email"], "handle": row["handle"], "avatar": row["avatar"]}
+    return {"id": row["id"], "name": row["name"], "email": row["email"], "handle": row["handle"], "avatar": row["avatar"], "role": row["role"]}
 
 
 def add_notification(db: sqlite3.Connection, recipient_id: str, actor_id: str, kind: str, post_id: str | None = None) -> None:
@@ -154,6 +175,13 @@ class TravelSnapHandler(SimpleHTTPRequestHandler):
             self.send_json(HTTPStatus.UNAUTHORIZED, {"error": "Inicia sesión para continuar."})
         return user
 
+    def require_admin(self, db: sqlite3.Connection) -> sqlite3.Row | None:
+        user = self.require_user(db)
+        if user is not None and user["role"] != "admin":
+            self.send_json(HTTPStatus.FORBIDDEN, {"error": "No tienes permisos de administrador."})
+            return None
+        return user
+
     def create_session(self, db: sqlite3.Connection, user_id: str) -> str:
         db.execute("DELETE FROM sessions WHERE expires_at < ?", (int(time.time()),))
         token = secrets.token_urlsafe(32)
@@ -165,7 +193,7 @@ class TravelSnapHandler(SimpleHTTPRequestHandler):
         parsed = urlparse(self.path)
         path = parsed.path
         if not path.startswith("/api/"):
-            public_files = {"/", "/index.html", "/app.js", "/styles.css"}
+            public_files = {"/", "/index.html", "/app.js", "/admin.js", "/styles.css", "/admin.css"}
             if path not in public_files:
                 return self.send_error(HTTPStatus.NOT_FOUND)
             self.path = "/index.html" if path == "/" else path
@@ -176,6 +204,21 @@ class TravelSnapHandler(SimpleHTTPRequestHandler):
                 if user is None:
                     return self.send_json(HTTPStatus.UNAUTHORIZED, {"error": "No hay una sesión activa."})
                 return self.send_json(HTTPStatus.OK, {"user": user_payload(user)})
+            if path == "/api/admin/overview":
+                if self.require_admin(db) is None:
+                    return
+                def fetch(sql):
+                    return [dict(row) for row in db.execute(sql)]
+                return self.send_json(HTTPStatus.OK, {
+                    "users": fetch("""SELECT u.id,u.name,u.email,u.handle,u.role,
+                        (SELECT COUNT(*) FROM posts p WHERE p.user_id=u.id) AS posts
+                        FROM users u ORDER BY u.name COLLATE NOCASE"""),
+                    "posts": fetch("""SELECT p.id,p.image_url AS image,p.title,p.description,p.city,p.country,
+                        p.likes_count AS likes,u.name,u.handle FROM posts p JOIN users u ON u.id=p.user_id
+                        ORDER BY p.created_at DESC,p.id"""),
+                    "comments": fetch("""SELECT c.id,c.body,u.name,u.handle,p.title AS post_title
+                        FROM comments c JOIN users u ON u.id=c.user_id JOIN posts p ON p.id=c.post_id
+                        ORDER BY c.created_at DESC,c.id""")})
             if path == "/api/notifications":
                 user = self.require_user(db)
                 if user is None:
@@ -230,7 +273,7 @@ class TravelSnapHandler(SimpleHTTPRequestHandler):
                 rows = db.execute("""SELECT u.id,u.name,u.handle,u.avatar,
                     CASE WHEN f.follower_id IS NULL THEN 0 ELSE 1 END AS followed
                     FROM users u LEFT JOIN follows f ON f.followed_id=u.id AND f.follower_id=?
-                    WHERE u.id<>? ORDER BY followed ASC,u.name COLLATE NOCASE LIMIT 8""", (user["id"], user["id"])).fetchall()
+                    WHERE u.id<>? AND u.role<>'admin' ORDER BY followed ASC,u.name COLLATE NOCASE LIMIT 8""", (user["id"], user["id"])).fetchall()
                 return self.send_json(HTTPStatus.OK, {"suggestions": [dict(r) | {"followed": bool(r["followed"])} for r in rows]})
             return self.send_json(HTTPStatus.NOT_FOUND, {"error": "No se encontró el recurso."})
 
@@ -427,7 +470,7 @@ class TravelSnapHandler(SimpleHTTPRequestHandler):
                 if not (1 <= len(title) <= 90 and 1 <= len(description) <= 300 and 1 <= len(city) <= 80 and 1 <= len(country) <= 80):
                     return self.send_json(HTTPStatus.BAD_REQUEST, {"error": "Revisa la foto y los campos de la publicación."})
                 cursor = db.execute("""UPDATE posts SET image_url=?,title=?,description=?,city=?,country=?
-                    WHERE id=? AND user_id=?""", (image, title, description, city, country, post_id, user["id"]))
+                    WHERE id=? AND (user_id=? OR ?='admin')""", (image, title, description, city, country, post_id, user["id"], user["role"]))
                 if cursor.rowcount == 0:
                     return self.send_json(HTTPStatus.NOT_FOUND, {"error": "No se encontró una publicación propia para editar."})
                 db.commit()
@@ -460,6 +503,25 @@ class TravelSnapHandler(SimpleHTTPRequestHandler):
             user = self.require_user(db)
             if user is None:
                 return
+            if path.startswith("/api/admin/"):
+                if user["role"] != "admin":
+                    return self.send_json(HTTPStatus.FORBIDDEN, {"error": "No tienes permisos de administrador."})
+                kind, _, item_id = path.removeprefix("/api/admin/").partition("/")
+                if kind == "comments":
+                    cursor = db.execute("DELETE FROM comments WHERE id=?", (item_id,))
+                elif kind == "users":
+                    target = db.execute("SELECT role FROM users WHERE id=?", (item_id,)).fetchone()
+                    if target and target["role"] == "admin":
+                        return self.send_json(HTTPStatus.BAD_REQUEST, {"error": "No se puede eliminar a un administrador."})
+                    # Los contadores de "me gusta" no se actualizan solos al borrar en cascada.
+                    db.execute("UPDATE posts SET likes_count=MAX(0,likes_count-1) WHERE id IN (SELECT post_id FROM likes WHERE user_id=?)", (item_id,))
+                    cursor = db.execute("DELETE FROM users WHERE id=?", (item_id,))
+                else:
+                    return self.send_json(HTTPStatus.NOT_FOUND, {"error": "No se encontró el recurso."})
+                if cursor.rowcount == 0:
+                    return self.send_json(HTTPStatus.NOT_FOUND, {"error": "El elemento ya no existe."})
+                db.commit()
+                return self.send_json(HTTPStatus.OK, {"ok": True})
             if path.startswith("/api/posts/") and path.endswith("/likes"):
                 post_id = path[len("/api/posts/"):-len("/likes")].strip("/")
                 db.execute("DELETE FROM likes WHERE user_id=? AND post_id=?", (user["id"], post_id))
@@ -472,7 +534,9 @@ class TravelSnapHandler(SimpleHTTPRequestHandler):
                 return self.send_json(HTTPStatus.OK, {"liked": False, "likes": row["likes_count"]})
             if path.startswith("/api/posts/"):
                 post_id = path.removeprefix("/api/posts/").strip("/")
-                cursor = db.execute("DELETE FROM posts WHERE id=? AND user_id=?", (post_id, user["id"]))
+                if db.execute("SELECT 1 FROM posts WHERE id=? AND (user_id=? OR ?='admin')", (post_id, user["id"], user["role"])).fetchone():
+                    db.execute("DELETE FROM notifications WHERE post_id=?", (post_id,))
+                cursor = db.execute("DELETE FROM posts WHERE id=? AND (user_id=? OR ?='admin')", (post_id, user["id"], user["role"]))
                 if cursor.rowcount == 0:
                     return self.send_json(HTTPStatus.NOT_FOUND, {"error": "No se encontró una publicación propia para eliminar."})
                 db.commit()

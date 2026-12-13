@@ -162,3 +162,9 @@ La meta de este repositorio es que el equipo pueda revisar lo que ya construimos
 ## Organización de ramas
 
 Usamos `main` para la versión estable y `develop` para integrar el trabajo del equipo. Creamos una rama por tarea desde `develop`, con el número del issue en el nombre, y abrimos un pull request al terminar. Las ramas preparadas son [`feature/56-notificaciones`](https://github.com/Sam-4k-progamer/TravelSnap/tree/feature/56-notificaciones) y [`docs/57-sesiones-equipo`](https://github.com/Sam-4k-progamer/TravelSnap/tree/docs/57-sesiones-equipo). La convención para nuevas tareas es `feature/<issue>-<nombre>`, `docs/<issue>-<nombre>` o `fix/<issue>-<nombre>`.
+
+## Panel de administrador
+
+Inicia sesión desde el formulario normal con `admin@travelsnap.demo` y la contraseña `Admin12345!`. El panel permite editar y eliminar publicaciones, y eliminar comentarios y usuarios.
+
+La cuenta se crea al arrancar el servidor si no existe ningún administrador. Para usar otras credenciales, define `TRAVELSNAP_ADMIN_EMAIL` y `TRAVELSNAP_ADMIN_PASSWORD` **antes del primer arranque**. Cambia las predeterminadas antes de publicar el proyecto en internet.

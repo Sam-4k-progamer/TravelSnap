@@ -12,6 +12,7 @@ CREATE TABLE IF NOT EXISTS users (
     avatar TEXT NOT NULL DEFAULT '',
     password_salt BLOB,
     password_hash BLOB,
+    role TEXT NOT NULL DEFAULT 'user',
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
@@ -71,6 +72,19 @@ CREATE TABLE IF NOT EXISTS notifications (
 );
 CREATE INDEX IF NOT EXISTS notifications_recipient_created
     ON notifications(recipient_id, created_at DESC, id DESC);
+
+-- Evita que los datos de demostración eliminados reaparezcan al reiniciar.
+CREATE TABLE IF NOT EXISTS deleted_records (id TEXT PRIMARY KEY);
+CREATE TRIGGER IF NOT EXISTS remember_deleted_users AFTER DELETE ON users
+BEGIN INSERT OR IGNORE INTO deleted_records(id) VALUES (old.id); END;
+CREATE TRIGGER IF NOT EXISTS skip_deleted_users BEFORE INSERT ON users
+WHEN EXISTS (SELECT 1 FROM deleted_records WHERE id = new.id)
+BEGIN SELECT RAISE(IGNORE); END;
+CREATE TRIGGER IF NOT EXISTS remember_deleted_posts AFTER DELETE ON posts
+BEGIN INSERT OR IGNORE INTO deleted_records(id) VALUES (old.id); END;
+CREATE TRIGGER IF NOT EXISTS skip_deleted_posts BEFORE INSERT ON posts
+WHEN EXISTS (SELECT 1 FROM deleted_records WHERE id = new.id)
+BEGIN SELECT RAISE(IGNORE); END;
 
 -- Perfiles ficticios para que el feed de demostración tenga contenido inicial.
 INSERT OR IGNORE INTO users(id, name, email, handle, avatar) VALUES
