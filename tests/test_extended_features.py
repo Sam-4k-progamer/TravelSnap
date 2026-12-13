@@ -1,0 +1,93 @@
+"""Pruebas unitarias y HTTP para paginación, perfiles, fotos y controles de acceso."""
+
+import base64
+import unittest
+from urllib.request import urlopen
+
+from tests import test_api_core as core
+
+
+class ExtendedApiTests(unittest.TestCase):
+    setUpClass = classmethod(core.CoreApiIntegrationTests.setUpClass.__func__)
+    tearDownClass = classmethod(core.CoreApiIntegrationTests.tearDownClass.__func__)
+    req = classmethod(core.CoreApiIntegrationTests.req.__func__)
+    register = core.CoreApiIntegrationTests.register
+
+    def test_feed_cursor_paginates_and_followed_authors_are_prioritized(self):
+        _, cookie = self.register("pagination")
+        status, _, _ = self.req("/api/follows/andresenruta", "POST", {}, cookie)
+        self.assertEqual(status, 200)
+        status, page1, _ = self.req("/api/posts?limit=1", cookie=cookie)
+        self.assertEqual(status, 200)
+        self.assertEqual(page1["posts"][0]["id"], "p2")
+        self.assertTrue(page1["next_cursor"])
+        status, page2, _ = self.req(f"/api/posts?limit=1&cursor={page1['next_cursor']}", cookie=cookie)
+        self.assertEqual(status, 200)
+        self.assertNotEqual(page1["posts"][0]["id"], page2["posts"][0]["id"])
+
+    def test_post_detail_and_public_profile_are_available(self):
+        status, post_data, _ = self.req("/api/posts/p1")
+        self.assertEqual(status, 200)
+        self.assertEqual(post_data["post"]["handle"], "lucia.viaja")
+        status, profile, _ = self.req("/api/users/lucia.viaja")
+        self.assertEqual(status, 200)
+        self.assertEqual(profile["profile"]["name"], "Lucía Fernández")
+        self.assertIn("p1", [item["id"] for item in profile["posts"]])
+
+    def test_profile_bio_and_avatar_can_be_updated_by_its_owner(self):
+        user, cookie = self.register("profilefields")
+        status, result, _ = self.req("/api/me", "PATCH", {"name": user["name"], "bio": "Viajo por Colombia", "avatar": "https://images.example.test/avatar.jpg"}, cookie)
+        self.assertEqual(status, 200)
+        self.assertEqual(result["user"]["bio"], "Viajo por Colombia")
+        self.assertEqual(result["user"]["avatar"], "https://images.example.test/avatar.jpg")
+        png = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jxK8AAAAASUVORK5CYII=")
+        image_data = "data:image/png;base64," + base64.b64encode(png).decode()
+        status, uploaded_profile, _ = self.req("/api/me", "PATCH", {"name": user["name"], "bio": "Viajo por Colombia", "avatar": result["user"]["avatar"], "avatar_data": image_data}, cookie)
+        self.assertEqual(status, 200)
+        self.assertRegex(uploaded_profile["user"]["avatar"], r"^/media/[a-f0-9]{40}\.png$")
+
+    def test_upload_checks_image_signature_and_stores_outside_frontend(self):
+        user, cookie = self.register("uploadimage")
+        # PNG signature plus a valid one-pixel IHDR and a minimal payload for the storage boundary.
+        png = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jxK8AAAAASUVORK5CYII=")
+        encoded = "data:image/png;base64," + base64.b64encode(png).decode()
+        payload = {"image": "", "image_data": encoded, "title": "Foto", "description": "Una imagen", "city": "Cali", "country": "Colombia"}
+        status, created, _ = self.req("/api/posts", "POST", payload, cookie)
+        self.assertEqual(status, 201)
+        status, feed, _ = self.req("/api/posts", cookie=cookie)
+        uploaded = next(item for item in feed["posts"] if item["id"] == created["id"])
+        self.assertRegex(uploaded["image"], r"^/media/[a-f0-9]{40}\.png$")
+        with urlopen(self.base + uploaded["image"], timeout=5) as response:
+            self.assertEqual(response.status, 200)
+            self.assertEqual(response.headers.get_content_type(), "image/png")
+        self.assertEqual(user["handle"], "traveleruploadimage")
+
+    def test_cross_origin_writes_are_rejected(self):
+        from urllib.error import HTTPError
+        from urllib.request import Request, urlopen
+
+        request = Request(self.base + "/api/register", data=b'{"name":"Test","email":"origin@example.test","password":"Password123!"}', headers={"Content-Type": "application/json", "Origin": "https://attacker.example"}, method="POST")
+        try:
+            urlopen(request, timeout=5)
+        except HTTPError as error:
+            self.assertEqual(error.code, 403)
+        else:
+            self.fail("La API aceptó una solicitud con origen externo.")
+
+    def test_repeated_failed_logins_are_temporarily_limited(self):
+        from backend import server
+
+        ip = "127.0.0.1"
+        server.LOGIN_ATTEMPTS.pop(ip, None)
+        for _ in range(10):
+            status, _, _ = self.req("/api/login", "POST", {"email": "missing@example.test", "password": "Password123!"})
+            self.assertEqual(status, 401)
+        self.assertEqual(self.req("/api/login", "POST", {"email": "missing@example.test", "password": "Password123!"})[0], 429)
+        server.LOGIN_ATTEMPTS.pop(ip, None)
+
+    def test_malformed_cursors_are_rejected(self):
+        self.assertEqual(self.req("/api/posts?cursor=not-a-cursor")[0], 400)
+
+
+if __name__ == "__main__":
+    unittest.main()

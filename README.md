@@ -16,16 +16,20 @@ Somos **Samuel Arias, Santiago Mejía, Juan Sebastián Molina y Andrés Velásqu
 - El registro, el inicio de sesión y el cierre de sesión usan la API del servidor.
 - Las cuentas se guardan en SQLite y las contraseñas se almacenan con PBKDF2-HMAC-SHA256.
 - El feed muestra publicaciones con foto, autor y datos del destino.
-- Se pueden crear publicaciones con una URL HTTPS, dar y quitar likes, seguir viajeros y eliminar publicaciones propias.
-- Quien publicó una historia también puede editar su foto (URL), título, descripción y destino; el servidor valida la sesión y comprueba que sea la publicación propia.
+- Se pueden crear publicaciones con una URL HTTPS o subir una imagen PNG, JPG o WebP de hasta 5 MB; también dar y quitar likes, seguir viajeros y eliminar publicaciones propias.
+- Quien publicó una historia puede editar su foto, título, descripción y destino; el servidor valida la sesión y comprueba que sea la publicación propia.
 - Ahora también se pueden leer y publicar comentarios. El servidor valida el texto y lo relaciona con la cuenta y la publicación.
 - En la HU06 implementamos una vista previa para la URL HTTPS: mostramos si la imagen carga, avisamos cuando falla y permitimos revisar la publicación antes de confirmarla.
-- En la HU05 se puede editar el nombre visible desde **Mi perfil**. Validamos entre 2 y 80 caracteres en el navegador y el servidor, usando la sesión de la persona que inició sesión.
+- En **Mi perfil** se pueden editar nombre visible, biografía y foto. Los perfiles públicos muestran esos datos y las publicaciones recientes.
 - En la HU15 se pueden buscar por ciudad, país, título o descripción desde la API, sin distinguir mayúsculas ni tildes. También hay opción para limpiar la búsqueda y un mensaje cuando no hay resultados.
 - La HU20 agrega una bandeja interna para avisos de seguidores, likes y comentarios en publicaciones propias. El contador se actualiza periódicamente mientras la sesión está activa; no envía correos ni notificaciones push del navegador.
 - La búsqueda consulta la API y encuentra coincidencias en ciudad, país, título y descripción, ignorando mayúsculas y tildes.
 - La HU20 agrega una bandeja de notificaciones dentro de la aplicación para nuevos seguidores, likes y comentarios en publicaciones propias. El contador se actualiza mientras la sesión está activa; no envía correos ni notificaciones push del navegador.
 - Dejamos el esquema de la base en SQL y dibujamos el modelo entidad-relación.
+- El feed prioriza las publicaciones de viajeros seguidos y permite cargar más resultados por páginas.
+- Cada publicación tiene una vista de detalle con URL compartible, autor, destino, likes y comentarios.
+- Añadimos un panel de administración con permisos de servidor para moderar publicaciones, comentarios y cuentas.
+- Preparamos Docker Compose con volúmenes, healthcheck, logs rotativos y respaldos diarios verificados.
 
 TravelSnap es nuestro prototipo académico. En las secciones siguientes dejamos el estado actual y los próximos pasos del proyecto.
 
@@ -44,9 +48,10 @@ Retiramos la copia antigua que estaba dentro de `TravelSnap/`; la raíz del repo
 - **Frontend:** HTML, CSS y JavaScript sin framework.
 - **Servidor y API:** Python usando su biblioteca estándar.
 - **Base de datos:** SQLite. El esquema está en [`backend/database.sql`](backend/database.sql) y los datos locales se crean en `data/travelsnap.sqlite3` al iniciar el servidor.
-- **Fotografías y tipografías:** recursos externos; por ahora las publicaciones reciben una URL de foto en vez de subir el archivo.
+- **Fotografías:** URL HTTPS externas o imágenes locales PNG/JPG/WebP de hasta 5 MB, guardadas en `data/uploads/` y fuera de Git. En una publicación a hosting hay que escoger almacenamiento persistente u objeto.
+- **Tipografías:** Google Fonts; se usan como recurso externo.
 
-Las sesiones usan una cookie `HttpOnly` y `SameSite=Strict`. El frontend no guarda sesiones, cuentas, likes ni publicaciones en `localStorage`. El archivo de base de datos queda en el equipo y está excluido de Git.
+Las sesiones usan una cookie `HttpOnly` y `SameSite=Strict`, `Secure` al activar producción y controles de Origin en escrituras. El frontend no guarda sesiones, cuentas, likes ni publicaciones en `localStorage`. La base local, las fotos, los respaldos, los logs y `.env` están excluidos de Git.
 
 ## API disponible
 
@@ -55,8 +60,11 @@ Las sesiones usan una cookie `HttpOnly` y `SameSite=Strict`. El frontend no guar
 | `POST /api/register` | Crear una cuenta y abrir sesión. |
 | `POST /api/login` / `POST /api/logout` | Iniciar o cerrar sesión. |
 | `GET /api/me` | Consultar la cuenta de la sesión actual. |
-| `PATCH /api/me` | Actualizar el nombre de la cuenta autenticada. |
-| `GET /api/posts` / `POST /api/posts` | Consultar el feed o crear una publicación. |
+| `PATCH /api/me` | Actualizar nombre, biografía y avatar de la cuenta autenticada. |
+| `GET /api/posts?limit=20&cursor=...&q=...` | Consultar el feed paginado, priorizado por seguidos y filtrado por texto. |
+| `GET /api/posts/{id}` | Consultar una publicación individual. |
+| `GET /api/users/{handle}` | Consultar el perfil público y sus publicaciones recientes. |
+| `POST /api/posts` | Crear una publicación con URL HTTPS o imagen cargada. |
 | `PATCH /api/posts/{id}` | Editar foto URL, título, descripción, ciudad y país de una publicación propia. |
 | `DELETE /api/posts/{id}` | Eliminar una publicación propia. |
 | `POST` / `DELETE /api/posts/{id}/likes` | Añadir o quitar el like de la sesión. |
@@ -66,7 +74,7 @@ Las sesiones usan una cookie `HttpOnly` y `SameSite=Strict`. El frontend no guar
 | `GET /api/notifications` | Consultar notificaciones propias y el contador de avisos sin leer. |
 | `PATCH /api/notifications/{id}` | Marcar una notificación propia como leída o pendiente. |
 | `PATCH /api/notifications/read-all` | Marcar como leídas todas las notificaciones propias. |
-| `GET /api/posts?q={texto}` | Buscar por ciudad, país, título o descripción. |
+| `GET /api/health` | Comprobación de salud para el alojamiento. |
 
 La API se sirve desde el mismo origen que el frontend para mantener sencilla la configuración local.
 
@@ -80,23 +88,29 @@ python backend/server.py
 
 Luego abre <http://localhost:8000>. Para detener el servidor, usa `Ctrl+C` en la terminal.
 
-Para generar una copia verificada de la base local ejecuta `python backend/backup_database.py`. Las instrucciones de recuperación y mantenimiento están en [`docs/MANTENIMIENTO.md`](docs/MANTENIMIENTO.md); las carpetas de datos y copias se excluyen de Git.
+Para generar respaldos verificados de la base y de las fotos ejecuta `python backend/backup_database.py`. Las instrucciones de recuperación y mantenimiento están en [`docs/MANTENIMIENTO.md`](docs/MANTENIMIENTO.md); datos, imágenes, logs y copias se excluyen de Git.
+
+## Preparar despliegue con Docker
+
+La configuración inicial está en `Dockerfile` y `compose.yaml`. Copia `.env.example` como `.env`, cambia el correo y crea una contraseña administrativa aleatoria de al menos 16 caracteres; no subas `.env` al repositorio. Luego ejecuta `docker compose up --build -d`. Compose conserva datos, fotos, logs y respaldos en volúmenes y crea respaldos diarios verificados.
+
+El contenedor requiere estar detrás de un proveedor o proxy que termine TLS antes de abrirlo a internet. Todavía falta configurar el proveedor, dominio, certificado y almacenamiento persistente que el equipo elija. No se debe publicar el puerto HTTP directamente como si ya tuviera HTTPS.
 
 ## Probar HU06: vista previa y confirmación
 
 1. Inicia el servidor con `python backend/server.py`, abre `http://localhost:8000` e inicia sesión.
-2. Haz clic en **Publicar**. Si la URL HTTPS apunta a una imagen que el navegador puede cargar, aparecerá la vista previa y se habilitará **Revisar publicación**.
-3. Cambia la URL por un enlace incorrecto o una URL `http://`: aparecerá un error y no podrás avanzar. Luego coloca una imagen HTTPS accesible.
+2. Haz clic en **Publicar**. Puedes usar una URL HTTPS o escoger un archivo PNG, JPG o WebP de hasta 5 MB.
+3. Si la URL no es HTTPS o el archivo excede el límite/tipo permitido, aparecerá un error y no podrás avanzar.
 4. Completa título, descripción, ciudad y país, y pulsa **Revisar publicación**. Todavía no se habrá guardado nada.
 5. Puedes **Volver a editar** o pulsar **Confirmar y publicar**. Solo la segunda acción envía `POST /api/posts`.
 
-La vista previa comprueba desde el navegador si la imagen se puede cargar en ese momento; no garantiza que el enlace siga funcionando en el futuro. El servidor sigue validando los campos y exige una URL HTTPS bien formada. Esta función no sube archivos ni almacena las imágenes en el servidor.
+La vista previa comprueba desde el navegador si la URL se puede cargar. Los archivos seleccionados se validan en el servidor y se guardan con un nombre aleatorio en `data/uploads/`.
 
-## Probar HU05: editar el nombre del perfil
+## Probar el perfil
 
-1. Inicia sesión y entra en **Mi perfil** → **Editar nombre**.
-2. Guarda un nombre válido (entre 2 y 80 caracteres) y comprueba que cambia en el encabezado, el perfil y las publicaciones de tu cuenta.
-3. Prueba un nombre de un carácter o uno de más de 80: se rechaza. La API obtiene la identidad directamente de la cookie de sesión: no acepta un ID de otro usuario.
+1. Inicia sesión y entra en **Mi perfil** → **Editar perfil**.
+2. Cambia nombre, biografía y foto y revisa que se reflejen en tu perfil.
+3. Comprueba que el nombre y la biografía se validan en el servidor y que la API usa la identidad de la cookie.
 4. Cierra sesión y vuelve a iniciar sesión para comprobar que el nuevo nombre quedó guardado.
 
 ## Probar HU15: buscar por ciudad o país
@@ -125,7 +139,7 @@ python -m unittest discover -s tests -v
 
 GitHub Actions ejecuta estas pruebas y las comprobaciones de sintaxis en cada push o pull request a `main` y `develop`; la salida queda disponible como evidencia del workflow por 30 días. Ver [ci.yml](.github/workflows/ci.yml).
 
-La búsqueda HU15 y las notificaciones HU20 se pueden revisar con los pasos anteriores. También nos quedan por hacer pruebas de navegador automatizadas, carga, seguridad y compatibilidad.
+La suite incluye casos de seguridad básicos (permisos, Origin, sesión, cursores y fotos). Siguen pendientes pruebas automatizadas de navegador, pruebas de carga, auditoría de seguridad externa y verificación en una matriz de dispositivos/navegadores. Los límites están en [`docs/SEGURIDAD.md`](docs/SEGURIDAD.md).
 
 ## Diagramas
 
@@ -141,7 +155,7 @@ Los objetivos también están organizados en [issues del repositorio](https://gi
 
 ## Qué sigue
 
-Todavía nos falta abrir una vista de detalle por publicación, personalizar y paginar el feed, y guardar las fotos en un almacenamiento propio. La edición del nombre, la búsqueda de publicaciones, la vista previa y las notificaciones sociales ya están en esta versión. Nos queda ampliar las pruebas, automatizar los respaldos y revisar rendimiento, seguridad y compatibilidad en distintos navegadores.
+Quedan pendientes el alojamiento real, dominio y certificado TLS, una matriz de compatibilidad en dispositivos/navegadores, pruebas automatizadas de navegador, mediciones de rendimiento en producción, alertas externas y almacenamiento de objetos si el proveedor requiere separar los archivos del servidor.
 
 La meta de este repositorio es que el equipo pueda revisar lo que ya construimos y escoger tareas pequeñas para seguir avanzando.
 
@@ -154,6 +168,15 @@ La meta de este repositorio es que el equipo pueda revisar lo que ya construimos
 
 ## Issues completadas en esta actualización
 
+- [#11 (B08): tabla de usuarios](https://github.com/Sam-4k-progamer/TravelSnap/issues/11) y [#12 (B09): tabla de publicaciones](https://github.com/Sam-4k-progamer/TravelSnap/issues/12) — esquema con perfiles, publicaciones e índices.
+- [#17 (B14): navegación](https://github.com/Sam-4k-progamer/TravelSnap/issues/17), [#20 (B17): perfil de usuario](https://github.com/Sam-4k-progamer/TravelSnap/issues/20), [#21 (B18): feed](https://github.com/Sam-4k-progamer/TravelSnap/issues/21) y [#22 (B19): formulario de publicación](https://github.com/Sam-4k-progamer/TravelSnap/issues/22) — pantallas y flujos conectados.
+- [#34 (B31): carga de fotos](https://github.com/Sam-4k-progamer/TravelSnap/issues/34) — archivo local validado y guardado en volumen persistente.
+- [#35 (B32): perfil](https://github.com/Sam-4k-progamer/TravelSnap/issues/35) — edición de nombre, biografía y avatar, más perfiles públicos.
+- [#36 (B33): detalle de publicación](https://github.com/Sam-4k-progamer/TravelSnap/issues/36), [#37 (B34): feed personalizado](https://github.com/Sam-4k-progamer/TravelSnap/issues/37) y [#39 (B36): paginación](https://github.com/Sam-4k-progamer/TravelSnap/issues/39) — vista enlazable, seguidos primero y cursor de carga.
+- [#42 (B39): seguridad de sesión](https://github.com/Sam-4k-progamer/TravelSnap/issues/42) — cookie segura en producción, validación de Origin y límite de intentos fallidos.
+- [#44 (B41): pruebas unitarias](https://github.com/Sam-4k-progamer/TravelSnap/issues/44) y [#46 (B43): pruebas de seguridad](https://github.com/Sam-4k-progamer/TravelSnap/issues/46) — nuevos tests de utilidades, carga, sesión y permisos.
+- [#49 (B46): respaldos](https://github.com/Sam-4k-progamer/TravelSnap/issues/49) — proceso diario, verificación, retención y recuperación documentados.
+- [#50 (B47): entorno de producción](https://github.com/Sam-4k-progamer/TravelSnap/issues/50) — Docker, Compose, volúmenes y secretos de entorno.
 - [#38 (B35): búsqueda de destinos y publicaciones](https://github.com/Sam-4k-progamer/TravelSnap/issues/38) — la API encuentra coincidencias en ciudad, país, título y descripción, sin diferenciar tildes ni mayúsculas.
 - [#54 (B51): documentación técnica y funcional](https://github.com/Sam-4k-progamer/TravelSnap/issues/54) — README, estructura, instalación, API, arquitectura, SQL y diagramas enlazados.
 - [#55 (B52): proceso de mantenimiento y evolución](https://github.com/Sam-4k-progamer/TravelSnap/issues/55) — flujo por cambio, asignación por Sprint Planning, respaldo, revisión y recuperación documentados.
@@ -167,4 +190,4 @@ Usamos `main` para la versión estable y `develop` para integrar el trabajo del 
 
 Inicia sesión desde el formulario normal con `admin@travelsnap.demo` y la contraseña `Admin12345!`. El panel permite editar y eliminar publicaciones, y eliminar comentarios y usuarios.
 
-La cuenta se crea al arrancar el servidor si no existe ningún administrador. Para usar otras credenciales, define `TRAVELSNAP_ADMIN_EMAIL` y `TRAVELSNAP_ADMIN_PASSWORD` **antes del primer arranque**. Cambia las predeterminadas antes de publicar el proyecto en internet.
+La cuenta de demostración se crea al arrancar localmente si no existe ningún administrador. En producción se exigen `TRAVELSNAP_ADMIN_EMAIL` y una contraseña única de al menos 16 caracteres; usa los valores del `.env` privado y nunca la cuenta de demostración.

@@ -24,6 +24,9 @@ let slide = 0;
 let toastTimer;
 let searchTimer;
 let notificationTimer;
+let nextCursor = null;
+let selectedProfile = null;
+let loadingMore = false;
 
 async function api(path, { method = 'GET', body } = {}) {
   const options = { method, credentials: 'same-origin', headers: {} };
@@ -111,9 +114,9 @@ function renderLanding() {
 }
 
 function postCard(post) {
-  return `<article class="post-card" data-post-id="${esc(post.id)}"><div class="post-top">${avatar(post.avatar, post.name)}<div><div class="post-author">${esc(post.name)}</div><div class="post-meta">@${esc(post.handle)} · ${esc(post.date)}</div></div>${post.owner === 'me' ? `<button class="post-delete" data-edit-post="${esc(post.id)}" aria-label="Editar publicación">Editar</button><button class="post-delete" data-delete="${esc(post.id)}" aria-label="Eliminar publicación" title="Eliminar publicación">Eliminar</button>` : ''}</div>
+  return `<article class="post-card" data-post-id="${esc(post.id)}"><div class="post-top">${avatar(post.avatar, post.name)}<div><button class="post-author link-button" data-open-profile="${esc(post.handle)}">${esc(post.name)}</button><div class="post-meta">@${esc(post.handle)} · ${esc(post.date)}</div></div>${post.owner === 'me' ? `<button class="post-delete" data-edit-post="${esc(post.id)}" aria-label="Editar publicación">Editar</button><button class="post-delete" data-delete="${esc(post.id)}" aria-label="Eliminar publicación" title="Eliminar publicación">Eliminar</button>` : ''}</div>
   <div class="post-image-wrap"><img class="post-image" src="${esc(post.image)}" alt="${esc(post.title)}" loading="lazy"><span class="post-location">⌖ &nbsp;${esc(post.city)}, ${esc(post.country)}</span></div>
-  <div class="post-content"><h2 class="post-title">${esc(post.title)}</h2><p class="post-description">${esc(post.description)}</p><div class="post-actions"><button class="action ${post.liked ? 'liked' : ''}" data-like="${esc(post.id)}">${post.liked ? '♥' : '♡'} &nbsp;${post.likes} me gusta</button><button class="action" data-comments="${esc(post.id)}">◯ &nbsp; Comentar</button><button class="action right" data-share="${esc(post.id)}">↗ &nbsp; Compartir</button></div></div></article>`;
+  <div class="post-content"><h2 class="post-title"><button class="link-button title-link" data-open-post="${esc(post.id)}">${esc(post.title)}</button></h2><p class="post-description">${esc(post.description)}</p><div class="post-actions"><button class="action ${post.liked ? 'liked' : ''}" data-like="${esc(post.id)}">${post.liked ? '♥' : '♡'} &nbsp;${post.likes} me gusta</button><button class="action" data-comments="${esc(post.id)}">◯ &nbsp; Comentar</button><button class="action right" data-share="${esc(post.id)}">↗ &nbsp; Compartir</button></div></div></article>`;
 }
 
 function visibleFeedPosts() {
@@ -138,33 +141,48 @@ function updatePostList() {
   if (status) status.textContent = searchTerm.trim() ? `${matches.length} ${matches.length === 1 ? 'publicación encontrada' : 'publicaciones encontradas'}` : '';
   const clear = document.querySelector('#clearSearch');
   if (clear) clear.disabled = !searchTerm;
+  const more = document.querySelector('#loadMorePosts');
+  if (more) more.hidden = !nextCursor;
 }
 
 function renderApp() {
   const visiblePosts = visibleFeedPosts();
   const isProfile = activeTab === 'profile';
-  const searchBox = isProfile ? '' : `<div class="feed-search"><label for="feedSearch">Buscar publicaciones por ciudad o país</label><div class="search-controls"><input id="feedSearch" type="search" autocomplete="off" placeholder="Ej. Bogotá, Colombia o Italia" maxlength="80" value="${esc(searchTerm)}"><button type="button" id="clearSearch" class="btn btn-outline" data-clear-search ${searchTerm ? '' : 'disabled'}>Limpiar</button></div><p id="searchStatus" role="status" aria-live="polite">${searchTerm.trim() ? `${visiblePosts.length} ${visiblePosts.length === 1 ? 'publicación encontrada' : 'publicaciones encontradas'}` : ''}</p></div>`;
-  app.innerHTML = `<header class="app-nav"><div class="app-nav-inner"><a class="brand" href="#"><span class="brand-mark">✳</span>travel<span style="font-weight:400">snap</span></a><nav class="app-nav-links"><button data-tab="feed" class="${activeTab === 'feed' ? 'active' : ''}">Inicio</button><button data-tab="profile" class="${isProfile ? 'active' : ''}">Mi perfil</button>${user.role === 'admin' ? `<button data-tab="admin" class="${activeTab === 'admin' ? 'active' : ''}">Admin</button>` : ''}</nav>${notificationControl()}<div class="app-user">${avatar(null, user.name)}<div><div class="user-name">${esc(user.name)}</div><div class="quiet">${user.role === 'admin' ? 'Administrador' : 'Viajero/a'}</div></div><button class="btn btn-outline" style="padding:9px 13px;font-size:11px;margin-left:8px" data-logout>Salir</button></div></div></header>
-  ${activeTab === 'admin' ? adminHtml() : `  <div class="app-shell"><main class="app-main"><section><div class="feed-title"><div><span class="eyebrow">${isProfile ? 'Tu espacio viajero' : 'Tu dosis de inspiración'}</span><h1>${isProfile ? 'Mi perfil' : 'Explora el mundo'}</h1><p>${isProfile ? 'Tus historias de viaje, todas en un lugar.' : 'Historias frescas de viajeros como tú.'}</p></div><button class="btn" data-compose>＋ Publicar</button></div>${isProfile ? `<div class="profile-edit"><div><span class="side-label">Nombre visible</span><strong>${esc(user.name)}</strong><span class="quiet">@${esc(user.handle)}</span></div><button class="btn btn-outline" type="button" data-edit-profile>Editar nombre</button></div>` : searchBox}<div id="postList">${postsHtml(visiblePosts)}</div></section>
+  const isPublicProfile = activeTab === 'public-profile';
+  const profile = isPublicProfile ? selectedProfile : user;
+  const searchBox = isProfile || isPublicProfile ? '' : `<div class="feed-search"><label for="feedSearch">Buscar publicaciones</label><div class="search-controls"><input id="feedSearch" type="search" autocomplete="off" placeholder="Ej. Bogotá, Colombia o Italia" maxlength="80" value="${esc(searchTerm)}"><button type="button" id="clearSearch" class="btn btn-outline" data-clear-search ${searchTerm ? '' : 'disabled'}>Limpiar</button></div><p id="searchStatus" role="status" aria-live="polite">${searchTerm.trim() ? `${visiblePosts.length} publicaciones encontradas` : ''}</p></div>`;
+  app.innerHTML = `<header class="app-nav"><div class="app-nav-inner"><a class="brand" href="#"><span class="brand-mark">✳</span>travel<span style="font-weight:400">snap</span></a><nav class="app-nav-links"><button data-tab="feed" class="${activeTab === 'feed' ? 'active' : ''}">Inicio</button><button data-tab="profile" class="${isProfile ? 'active' : ''}">Mi perfil</button>${user.role === 'admin' ? `<button data-tab="admin" class="${activeTab === 'admin' ? 'active' : ''}">Admin</button>` : ''}</nav>${notificationControl()}<div class="app-user">${avatar(user.avatar, user.name)}<div><div class="user-name">${esc(user.name)}</div><div class="quiet">${user.role === 'admin' ? 'Administrador' : 'Viajero/a'}</div></div><button class="btn btn-outline" style="padding:9px 13px;font-size:11px;margin-left:8px" data-logout>Salir</button></div></div></header>
+  ${activeTab === 'admin' ? adminHtml() : `  <div class="app-shell"><main class="app-main"><section><div class="feed-title"><div><span class="eyebrow">${isProfile || isPublicProfile ? 'Tu espacio viajero' : 'Tu dosis de inspiración'}</span><h1>${isProfile ? 'Mi perfil' : isPublicProfile ? esc(profile.name) : 'Explora el mundo'}</h1><p>${isProfile || isPublicProfile ? esc(profile.bio || `@${profile.handle}`) : 'Historias frescas de viajeros como tú.'}</p></div><button class="btn" data-compose>＋ Publicar</button></div>${isProfile ? `<div class="profile-edit">${avatar(user.avatar, user.name)}<div><span class="side-label">Perfil viajero</span><strong>${esc(user.name)}</strong><span class="quiet">@${esc(user.handle)}</span><p>${esc(user.bio || 'Cuéntanos sobre tus viajes.')}</p></div><button class="btn btn-outline" type="button" data-edit-profile>Editar perfil</button></div>` : searchBox}<div id="postList">${postsHtml(visiblePosts)}</div><button class="btn btn-outline load-more" id="loadMorePosts" type="button" ${nextCursor ? '' : 'hidden'}>Cargar más historias</button></section>
   <aside class="sidebar"><div class="sidebar-card"><div class="side-label">Tu perfil viajero</div><h3>¡Qué bueno verte, ${esc(user.name.split(' ')[0])}!</h3><div class="sidebar-profile">${avatar(null, user.name)}<div><div class="user-name">${esc(user.name)}</div><div class="quiet">Una historia en cada destino.</div></div></div><button class="btn btn-outline" style="width:100%;font-size:11px;padding:9px" data-tab="profile">Ver mi perfil</button></div>
   <div class="sidebar-card"><div class="side-label">Comunidad</div><h3>Viajeros para seguir</h3>${suggestions.map(person => `<div class="sidebar-profile">${avatar(person.avatar, person.name)}<div><div class="user-name">${esc(person.name)}</div><div class="quiet">@${esc(person.handle)}</div></div><button class="btn btn-outline follow" data-follow="${esc(person.handle)}">${person.followed ? 'Siguiendo' : 'Seguir'}</button></div>`).join('')}</div><div class="sidebar-card side-note"><div class="side-label">Una nota de viaje</div><p>“No todos los que vagan están perdidos.”<br><strong>— J. R. R. Tolkien</strong></p></div></aside></main></div>`}`;
 }
 
 function openEditProfile() {
-  document.body.insertAdjacentHTML('beforeend', `<div class="modal-backdrop" id="modalBackdrop"><section class="modal" role="dialog" aria-modal="true" aria-labelledby="editProfileTitle"><button class="modal-close" data-close aria-label="Cerrar">×</button><span class="eyebrow">Mi perfil</span><h2 id="editProfileTitle">Editar nombre</h2><p>El nombre que guardes aparecerá en tu perfil y en tus publicaciones.</p><form id="editProfileForm" novalidate><label class="field"><span>Nombre visible</span><input type="text" name="name" autocomplete="name" required minlength="2" maxlength="80" value="${esc(user.name)}"></label><div class="form-error" id="profileError" role="alert"></div><button class="btn" type="submit">Guardar cambios</button></form></section></div>`);
+  document.body.insertAdjacentHTML('beforeend', `<div class="modal-backdrop" id="modalBackdrop"><section class="modal" role="dialog" aria-modal="true" aria-labelledby="editProfileTitle"><button class="modal-close" data-close aria-label="Cerrar">×</button><span class="eyebrow">Mi perfil</span><h2 id="editProfileTitle">Editar perfil</h2><p>Actualiza la información que ven otros viajeros.</p><form id="editProfileForm" novalidate><label class="field"><span>Nombre visible</span><input type="text" name="name" autocomplete="name" required minlength="2" maxlength="80" value="${esc(user.name)}"></label><label class="field"><span>Biografía</span><textarea name="bio" maxlength="500">${esc(user.bio || '')}</textarea></label><label class="field"><span>URL de foto de perfil (opcional)</span><input type="url" name="avatar" value="${esc(user.avatar || '')}" placeholder="https://…"></label><label class="field"><span>O elige una imagen (PNG, JPG o WebP, hasta 5 MB)</span><input type="file" name="avatar_file" accept="image/png,image/jpeg,image/webp"></label><div class="form-error" id="profileError" role="alert"></div><button class="btn" type="submit">Guardar cambios</button></form></section></div>`);
   document.querySelector('#editProfileForm [name="name"]').focus();
 }
 
 function openEditPost(postId, source = posts) {
   const post = source.find(item => item.id === postId && (item.owner === 'me' || user.role === 'admin'));
   if (!post) return;
-  document.body.insertAdjacentHTML('beforeend', `<div class="modal-backdrop" id="modalBackdrop"><section class="modal compose-modal" role="dialog" aria-modal="true" aria-labelledby="editPostTitle"><button class="modal-close" data-close aria-label="Cerrar">×</button><span class="eyebrow">Tu historia</span><h2 id="editPostTitle">Editar publicación</h2><form id="editPostForm" data-post="${esc(post.id)}"><label class="field"><span>URL HTTPS de la fotografía</span><input name="image" type="url" required maxlength="2048" value="${esc(post.image)}"></label><label class="field"><span>Título</span><input name="title" required maxlength="90" value="${esc(post.title)}"></label><label class="field"><span>Descripción</span><textarea name="description" required maxlength="300">${esc(post.description)}</textarea></label><div class="post-place-fields"><label class="field"><span>Ciudad</span><input name="city" required maxlength="80" value="${esc(post.city)}"></label><label class="field"><span>País</span><input name="country" required maxlength="80" value="${esc(post.country)}"></label></div><div class="form-error" id="editPostError" role="alert"></div><button class="btn" type="submit">Guardar cambios</button></form></section></div>`);
+  document.body.insertAdjacentHTML('beforeend', `<div class="modal-backdrop" id="modalBackdrop"><section class="modal compose-modal" role="dialog" aria-modal="true" aria-labelledby="editPostTitle"><button class="modal-close" data-close aria-label="Cerrar">×</button><span class="eyebrow">Tu historia</span><h2 id="editPostTitle">Editar publicación</h2><form id="editPostForm" data-post="${esc(post.id)}"><label class="field"><span>URL HTTPS o ruta de la fotografía</span><input name="image" type="text" required maxlength="2048" value="${esc(post.image)}"></label><label class="field"><span>O reemplaza la foto (PNG, JPG o WebP, hasta 5 MB)</span><input name="image_file" type="file" accept="image/png,image/jpeg,image/webp"></label><label class="field"><span>Título</span><input name="title" required maxlength="90" value="${esc(post.title)}"></label><label class="field"><span>Descripción</span><textarea name="description" required maxlength="300">${esc(post.description)}</textarea></label><div class="post-place-fields"><label class="field"><span>Ciudad</span><input name="city" required maxlength="80" value="${esc(post.city)}"></label><label class="field"><span>País</span><input name="country" required maxlength="80" value="${esc(post.country)}"></label></div><div class="form-error" id="editPostError" role="alert"></div><button class="btn" type="submit">Guardar cambios</button></form></section></div>`);
 }
 
 async function loadAppData() {
-  const query = activeTab === 'feed' && searchTerm.trim() ? `?q=${encodeURIComponent(searchTerm.trim())}` : '';
-  const [postData, suggestionData, notificationData] = await Promise.all([api(`/api/posts${query}`), api('/api/suggestions'), api('/api/notifications')]);
-  posts = postData.posts;
+  const params = new URLSearchParams();
+  if (activeTab === 'feed' && searchTerm.trim()) params.set('q', searchTerm.trim());
+  const postsRequest = activeTab === 'public-profile' && selectedProfile
+    ? api(`/api/users/${encodeURIComponent(selectedProfile.handle)}`)
+    : api(`/api/posts${params.size ? `?${params}` : ''}`);
+  const [postData, suggestionData, notificationData] = await Promise.all([postsRequest, api('/api/suggestions'), api('/api/notifications')]);
+  if (activeTab === 'public-profile') {
+    selectedProfile = postData.profile;
+    posts = postData.posts;
+    nextCursor = null;
+  } else {
+    posts = postData.posts;
+    nextCursor = postData.next_cursor;
+  }
   if (activeTab === 'admin') adminData = await api('/api/admin/overview');
   suggestions = suggestionData.suggestions;
   notifications = notificationData.notifications;
@@ -174,15 +192,35 @@ async function loadAppData() {
   renderApp();
 }
 
+async function loadMorePosts() {
+  if (!nextCursor || loadingMore) return;
+  loadingMore = true;
+  const button = document.querySelector('#loadMorePosts');
+  if (button) { button.disabled = true; button.textContent = 'Cargando…'; }
+  try {
+    const params = new URLSearchParams({ cursor: nextCursor });
+    if (searchTerm.trim()) params.set('q', searchTerm.trim());
+    const result = await api(`/api/posts?${params}`);
+    posts.push(...result.posts);
+    nextCursor = result.next_cursor;
+    updatePostList();
+  } catch (error) { notify(error.message); }
+  finally {
+    loadingMore = false;
+    if (button) { button.disabled = false; button.textContent = 'Cargar más historias'; }
+  }
+}
+
 async function searchPosts(query) {
   const requestId = (searchPosts.requestId || 0) + 1;
   searchPosts.requestId = requestId;
   const status = document.querySelector('#searchStatus');
   if (status) status.textContent = query ? 'Buscando en las publicaciones…' : '';
   try {
-    const data = await api(`/api/posts${query ? `?q=${encodeURIComponent(query)}` : ''}`);
+    const result = await api(`/api/posts${query ? `?q=${encodeURIComponent(query)}` : ''}`);
     if (requestId !== searchPosts.requestId) return;
-    posts = data.posts;
+    posts = result.posts;
+    nextCursor = result.next_cursor;
     updatePostList();
   } catch (error) {
     if (requestId === searchPosts.requestId) notify(error.message);
@@ -205,9 +243,10 @@ function openCompose() {
         <h2 id="composeTitle">Tu próxima historia</h2>
         <p>Cuéntale a la comunidad sobre ese lugar especial.</p>
         <form id="postForm">
-          <label class="field"><span>URL de una fotografía</span>
-            <input name="image" type="url" placeholder="https://…" value="https://images.unsplash.com/photo-1476514525535-07fb3b4ae5f1?auto=format&fit=crop&w=1200&q=85" required>
+          <label class="field"><span>URL de fotografía HTTPS</span>
+            <input name="image" type="url" placeholder="https://…" value="https://images.unsplash.com/photo-1476514525535-07fb3b4ae5f1?auto=format&fit=crop&w=1200&q=85">
           </label>
+          <label class="field"><span>O sube una foto (PNG, JPG o WebP, hasta 5 MB)</span><input name="image_file" type="file" accept="image/png,image/jpeg,image/webp"></label>
           <div id="postPreview" class="post-preview" hidden>
             <img id="postPreviewImage" alt="Vista previa de la fotografía que se va a publicar">
           </div>
@@ -240,6 +279,7 @@ function postPayload(form) {
 function setupPostPreview() {
   const form = document.querySelector('#postForm');
   const input = form.elements.image;
+  const fileInput = form.elements.image_file;
   const preview = document.querySelector('#postPreview');
   const previewImage = document.querySelector('#postPreviewImage');
   const status = document.querySelector('#postPreviewStatus');
@@ -296,13 +336,41 @@ function setupPostPreview() {
   }
 
   input.addEventListener('input', () => {
+    fileInput.value = '';
     ++requestId; // Invalida respuestas tardías de una URL anterior.
     clearTimeout(debounceTimer);
     clearTimeout(imageTimer);
     resetPreview('Comprobando la fotografía…');
     debounceTimer = setTimeout(verifyImage, 350);
   });
+  fileInput.addEventListener('change', () => {
+    ++requestId;
+    clearTimeout(debounceTimer);
+    clearTimeout(imageTimer);
+    const file = fileInput.files[0];
+    if (!file) return verifyImage();
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024) {
+      resetPreview('Elige una imagen PNG, JPG o WebP de hasta 5 MB.', true);
+      fileInput.value = '';
+      return;
+    }
+    previewImage.src = URL.createObjectURL(file);
+    preview.hidden = false;
+    form.dataset.verifiedUrl = 'upload';
+    reviewButton.disabled = false;
+    status.textContent = 'Foto lista para subir. Confirma para guardarla en TravelSnap.';
+    status.classList.remove('preview-error');
+  });
   verifyImage();
+}
+
+function readFileAsDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(new Error('No se pudo leer la imagen.'));
+    reader.readAsDataURL(file);
+  });
 }
 
 async function loadComments(postId) {
@@ -325,6 +393,19 @@ async function openComments(postId) {
   await loadComments(postId);
 }
 
+async function openPostDetail(postId, pushUrl = true) {
+  const data = await api(`/api/posts/${encodeURIComponent(postId)}`);
+  const post = data.post;
+  if (pushUrl) {
+    const url = new URL(location.href);
+    url.searchParams.set('post', postId);
+    history.pushState({ postId }, '', url);
+  }
+  const commentForm = user ? `<form id="commentForm" data-post="${esc(post.id)}"><input type="hidden" name="request_key" value="${newRequestKey()}"><label class="field"><span>Escribe un comentario</span><textarea name="body" maxlength="1000" required></textarea></label><div class="form-error" id="commentError"></div><button class="btn" type="submit">Publicar comentario</button></form>` : '<p>Inicia sesión para comentar o dar me gusta.</p>';
+  document.body.insertAdjacentHTML('beforeend', `<div class="modal-backdrop" id="modalBackdrop" data-post-detail><section class="modal post-detail-modal" role="dialog" aria-modal="true" aria-labelledby="detailTitle"><button class="modal-close" data-close aria-label="Cerrar">×</button><span class="eyebrow">Historia de viaje</span><h2 id="detailTitle">${esc(post.title)}</h2><button class="post-author link-button" data-open-profile="${esc(post.handle)}">${esc(post.name)} · @${esc(post.handle)}</button><img class="detail-image" src="${esc(post.image)}" alt="${esc(post.title)}"><p class="post-location-text">${esc(post.city)}, ${esc(post.country)}</p><p>${esc(post.description)}</p><div class="post-actions"><button class="action ${post.liked ? 'liked' : ''}" data-like="${esc(post.id)}">${post.liked ? '♥' : '♡'} ${post.likes} me gusta</button><span>${data.comment_count} comentarios</span></div><h3>Conversación</h3><div class="comment-list" id="commentList"></div>${commentForm}</section></div>`);
+  await loadComments(post.id);
+}
+
 function setSlide(index) {
   slide = index;
   const image = document.querySelector('#heroImage');
@@ -343,7 +424,13 @@ function setSlide(index) {
 document.addEventListener('click', async event => {
   const auth = event.target.closest('[data-auth]');
   if (auth) return openAuth(auth.dataset.auth);
-  if (event.target.closest('[data-close]') || event.target.id === 'modalBackdrop') return document.querySelector('#modalBackdrop')?.remove();
+  if (event.target.closest('[data-close]') || event.target.id === 'modalBackdrop') {
+    const backdrop = document.querySelector('#modalBackdrop');
+    if (backdrop?.hasAttribute('data-post-detail')) {
+      const url = new URL(location.href); url.searchParams.delete('post'); history.replaceState({}, '', url);
+    }
+    return backdrop?.remove();
+  }
   const switchButton = event.target.closest('[data-switch]');
   if (switchButton) { const mode = switchButton.dataset.switch; document.querySelector('#modalBackdrop').remove(); return openAuth(mode); }
   if (event.target.closest('[data-notifications]')) {
@@ -380,8 +467,14 @@ document.addEventListener('click', async event => {
   }
   const dot = event.target.closest('[data-slide]');
   if (dot) return setSlide(Number(dot.dataset.slide));
+  const postDetailButton = event.target.closest('[data-open-post]');
+  if (postDetailButton) {
+    try { await openPostDetail(postDetailButton.dataset.openPost); }
+    catch (error) { notify(error.message); }
+    return;
+  }
   const tab = event.target.closest('[data-tab]');
-  if (tab) { activeTab = tab.dataset.tab; try { await loadAppData(); } catch (error) { notify(error.message); } return; }
+  if (tab) { selectedProfile = null; activeTab = tab.dataset.tab; try { await loadAppData(); } catch (error) { notify(error.message); } return; }
   if (event.target.closest('[data-logout]')) {
     try { await api('/api/logout', { method: 'POST', body: {} }); user = null; activeTab = 'feed'; adminData = null; posts = []; suggestions = []; notifications = []; unreadNotificationCount = 0; clearInterval(notificationTimer); renderLanding(); notify('Sesión cerrada. ¡Hasta el próximo viaje!'); }
     catch (error) { notify(error.message); }
@@ -389,6 +482,13 @@ document.addEventListener('click', async event => {
   }
   if (event.target.closest('[data-compose]')) return openCompose();
   if (event.target.closest('[data-edit-profile]')) return openEditProfile();
+  if (event.target.closest('#loadMorePosts')) return loadMorePosts();
+  const openProfile = event.target.closest('[data-open-profile]');
+  if (openProfile) {
+    try { document.querySelector('#modalBackdrop')?.remove(); const url = new URL(location.href); url.searchParams.delete('post'); history.replaceState({}, '', url); selectedProfile = { handle: openProfile.dataset.openProfile }; activeTab = 'public-profile'; await loadAppData(); }
+    catch (error) { notify(error.message); }
+    return;
+  }
   const editPostButton = event.target.closest('[data-edit-post]');
   if (editPostButton) return openEditPost(editPostButton.dataset.editPost);
   if (event.target.closest('[data-clear-search]')) {
@@ -409,14 +509,20 @@ document.addEventListener('click', async event => {
   if (confirmPost) {
     const form = document.querySelector('#postForm');
     const payload = postPayload(form);
+    const imageFile = form.elements.image_file.files[0];
     const reviewError = document.querySelector('#postReviewError');
-    if (form.dataset.verifiedUrl !== payload.image) {
+    if (imageFile ? form.dataset.verifiedUrl !== 'upload' : form.dataset.verifiedUrl !== payload.image) {
       reviewError.textContent = 'La imagen cambió. Vuelve al formulario y comprueba la vista previa.';
       return;
     }
     confirmPost.disabled = true;
     try {
-      await api('/api/posts', { method: 'POST', body: payload });
+      const submittedPayload = { ...payload };
+      if (imageFile) {
+        submittedPayload.image_data = await readFileAsDataUrl(imageFile);
+        submittedPayload.image = '';
+      }
+      await api('/api/posts', { method: 'POST', body: submittedPayload });
       document.querySelector('#modalBackdrop')?.remove();
       activeTab = 'feed';
       await loadAppData();
@@ -439,9 +545,21 @@ document.addEventListener('click', async event => {
   }
   const likeButton = event.target.closest('[data-like]');
   if (likeButton) {
-    const post = posts.find(item => item.id === likeButton.dataset.like);
+    let post = posts.find(item => item.id === likeButton.dataset.like);
+    if (!post && document.querySelector('[data-post-detail]')) {
+      try { post = (await api(`/api/posts/${encodeURIComponent(likeButton.dataset.like)}`)).post; }
+      catch (error) { notify(error.message); return; }
+    }
     if (!post) return;
-    try { await api(`/api/posts/${encodeURIComponent(post.id)}/likes`, { method: post.liked ? 'DELETE' : 'POST', ...(post.liked ? {} : { body: {} }) }); await loadAppData(); }
+    try {
+      const result = await api(`/api/posts/${encodeURIComponent(post.id)}/likes`, { method: post.liked ? 'DELETE' : 'POST', ...(post.liked ? {} : { body: {} }) });
+      post.liked = result.liked;
+      post.likes = result.likes;
+      const feedCopy = posts.find(item => item.id === post.id);
+      if (feedCopy) { feedCopy.liked = post.liked; feedCopy.likes = post.likes; }
+      likeButton.classList.toggle('liked', post.liked);
+      likeButton.textContent = `${post.liked ? '♥' : '♡'} ${post.likes} me gusta`;
+    }
     catch (error) { notify(error.message); }
     return;
   }
@@ -456,7 +574,7 @@ document.addEventListener('click', async event => {
   const commentsButton = event.target.closest('[data-comments]');
   if (commentsButton) return openComments(commentsButton.dataset.comments);
   if (event.target.closest('[data-share]')) {
-    try { await navigator.clipboard.writeText(location.href); notify('¡Enlace copiado para compartir!'); }
+    try { const url = new URL(location.href); url.searchParams.set('post', event.target.closest('[data-share]').dataset.share); await navigator.clipboard.writeText(url.href); notify('¡Enlace copiado para compartir!'); }
     catch { notify('Copia el enlace desde la barra del navegador para compartir.'); }
   }
 });
@@ -477,14 +595,17 @@ document.addEventListener('submit', async event => {
     const payload = Object.fromEntries(['image', 'title', 'description', 'city', 'country'].map(key => [key, String(data.get(key) || '').trim()]));
     const errorTarget = document.querySelector('#editPostError');
     let imageUrl;
-    try { imageUrl = new URL(payload.image); } catch { /* invalid URL */ }
-    if (!imageUrl || imageUrl.protocol !== 'https:' || !imageUrl.hostname) {
-      errorTarget.textContent = 'La fotografía debe usar una URL HTTPS válida.';
+    const imageFile = form.elements.image_file.files[0];
+    try { imageUrl = new URL(payload.image); } catch { /* puede ser una ruta local */ }
+    const isSafeLocalImage = /^\/media\/[a-f0-9]{40}\.(jpg|png|webp)$/.test(payload.image);
+    if (imageFile ? (!['image/jpeg', 'image/png', 'image/webp'].includes(imageFile.type) || imageFile.size > 5 * 1024 * 1024) : ((!imageUrl || imageUrl.protocol !== 'https:' || !imageUrl.hostname) && !isSafeLocalImage)) {
+      errorTarget.textContent = 'Usa una URL HTTPS o una foto PNG, JPG o WebP de hasta 5 MB.';
       return;
     }
     const button = form.querySelector('button[type=submit]');
     button.disabled = true;
     try {
+      if (imageFile) { payload.image_data = await readFileAsDataUrl(imageFile); payload.image = ''; }
       await api(`/api/posts/${encodeURIComponent(form.dataset.post)}`, { method: 'PATCH', body: payload });
       document.querySelector('#modalBackdrop')?.remove();
       await loadAppData();
@@ -498,7 +619,8 @@ document.addEventListener('submit', async event => {
   if (event.target.id === 'editProfileForm') {
     event.preventDefault();
     const form = event.target;
-    const name = String(new FormData(form).get('name') || '').trim();
+    const formData = new FormData(form);
+    const name = String(formData.get('name') || '').trim();
     const errorTarget = form.querySelector('#profileError');
     if (name.length < 2 || name.length > 80) {
       errorTarget.textContent = 'El nombre debe tener entre 2 y 80 caracteres.';
@@ -507,7 +629,15 @@ document.addEventListener('submit', async event => {
     const button = form.querySelector('button[type=submit]');
     button.disabled = true;
     try {
-      const result = await api('/api/me', { method: 'PATCH', body: { name } });
+      const payload = { name, bio: String(formData.get('bio') || '').trim(), avatar: String(formData.get('avatar') || '').trim() };
+      const avatarFile = form.elements.avatar_file.files[0];
+      if (avatarFile) {
+        if (!['image/jpeg', 'image/png', 'image/webp'].includes(avatarFile.type) || avatarFile.size > 5 * 1024 * 1024) {
+          throw new Error('La foto debe ser PNG, JPG o WebP y pesar hasta 5 MB.');
+        }
+        payload.avatar_data = await readFileAsDataUrl(avatarFile);
+      }
+      const result = await api('/api/me', { method: 'PATCH', body: payload });
       user = result.user;
       document.querySelector('#modalBackdrop')?.remove();
       await loadAppData();
@@ -544,7 +674,8 @@ document.addEventListener('submit', async event => {
     const payload = postPayload(form);
     const errorTarget = document.querySelector('#postError');
     errorTarget.textContent = '';
-    if (form.dataset.verifiedUrl !== payload.image) {
+    const selectedFile = form.elements.image_file.files[0];
+    if (selectedFile ? form.dataset.verifiedUrl !== 'upload' : (!payload.image || form.dataset.verifiedUrl !== payload.image)) {
       errorTarget.textContent = 'Primero debes cargar correctamente la vista previa de la imagen.';
       return;
     }
@@ -555,7 +686,7 @@ document.addEventListener('submit', async event => {
 
     const review = document.querySelector('#postReview');
     review.innerHTML = `<h3>Confirma tu publicación</h3>
-      <img class="post-review-image" src="${esc(payload.image)}" alt="Fotografía de la publicación">
+      <img class="post-review-image" src="${esc(document.querySelector('#postPreviewImage').src)}" alt="Fotografía de la publicación">
       <h4>${esc(payload.title)}</h4>
       <p>${esc(payload.description)}</p>
       <p class="post-review-location">⌖ ${esc(payload.city)}, ${esc(payload.country)}</p>
@@ -592,11 +723,27 @@ document.addEventListener('submit', async event => {
   }
 });
 
-document.addEventListener('keydown', event => { if (event.key === 'Escape') document.querySelector('#modalBackdrop')?.remove(); });
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape') {
+    const detail = document.querySelector('#modalBackdrop[data-post-detail]');
+    if (detail) { const url = new URL(location.href); url.searchParams.delete('post'); history.replaceState({}, '', url); }
+    document.querySelector('#modalBackdrop')?.remove();
+  }
+});
+
+window.addEventListener('popstate', async () => {
+  document.querySelector('#modalBackdrop[data-post-detail]')?.remove();
+  const postId = new URLSearchParams(location.search).get('post');
+  if (postId) {
+    try { await openPostDetail(postId, false); }
+    catch (error) { notify(error.message); }
+  }
+});
 
 async function initialize() {
   renderLanding();
   setInterval(() => setSlide((slide + 1) % photos.length), 5200);
+  const deepLinkPost = new URLSearchParams(location.search).get('post');
   try {
     const result = await api('/api/me');
     user = result.user;
@@ -604,6 +751,10 @@ async function initialize() {
     await loadAppData();
   } catch (error) {
     if (error.status !== 401) notify('No se pudo conectar con TravelSnap. Comprueba que el servidor esté activo.');
+  }
+  if (deepLinkPost) {
+    try { await openPostDetail(deepLinkPost, false); }
+    catch (error) { notify(error.message); }
   }
 }
 

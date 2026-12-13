@@ -8,11 +8,11 @@ En este documento registramos el alcance y el estado actual de TravelSnap. Compa
 
 | Tipo | Estado | Capacidades previstas |
 |---|---|---|
-| Visitante | Implementado parcialmente | Ver la portada con carrusel, consultar el feed público, registrarse e iniciar sesión. No puede crear interacciones ni publicar. |
-| Viajero registrado | Implementado | Crear y cerrar sesión, consultar feed, publicar una foto por URL, comentar, dar/quitar likes, seguir/dejar de seguir cuentas, editar su nombre y borrar sus propias publicaciones. |
-| Administrador | Fuera del alcance actual | Esta versión no tiene rol, panel administrativo ni permisos de moderación. |
+| Visitante | Implementado parcialmente | Ver portada y enlaces directos a publicaciones; puede registrarse e iniciar sesión. Las interacciones requieren cuenta. |
+| Viajero registrado | Implementado | Crear y cerrar sesión, consultar feed paginado y priorizado por seguidos, publicar URL o archivo de imagen, comentar, dar/quitar likes, seguir cuentas, editar perfil completo y publicaciones propias. |
+| Administrador | Implementado | Rol persistido, panel de moderación de usuarios/publicaciones/comentarios y permisos verificados en la API. Las credenciales de producción se definen en variables de entorno. |
 
-No hay roles persistidos en la base actual. La separación de permisos se basa en visitante frente a usuario autenticado y en la propiedad del recurso.
+Los roles se persisten en `users.role`. La API verifica tanto la sesión como la propiedad del recurso o el rol de administrador.
 
 ## 2. Requisitos funcionales
 
@@ -27,24 +27,24 @@ No hay roles persistidos en la base actual. La separación de permisos se basa e
 ### Viajero autenticado
 
 - **RF-U01:** Cerrar sesión y revocar la sesión del servidor.
-- **RF-U02:** Consultar el perfil propio básico y cambiar el nombre visible.
-- **RF-U03:** Crear una publicación con URL HTTPS de imagen, título, descripción, ciudad y país; revisar la vista previa antes de confirmar.
+- **RF-U02:** Consultar y editar nombre, biografía y foto de perfil.
+- **RF-U03:** Crear una publicación con URL HTTPS o imagen local PNG/JPG/WebP (máximo 5 MB), título, descripción, ciudad y país; revisar antes de confirmar.
 - **RF-U04:** Eliminar publicaciones propias; no eliminar publicaciones de otra persona.
 - **RF-U05:** Consultar y escribir comentarios asociados a la publicación y al autor autenticado.
 - **RF-U06:** Dar y quitar un like por cuenta y publicación; mantener el contador coherente.
 - **RF-U07:** Seguir/dejar de seguir a otra cuenta, sin duplicados ni auto-seguimiento.
 - **RF-U08:** Buscar publicaciones cargadas por ciudad o país.
 
-### Requisitos funcionales pendientes para ampliar el producto
+### Requisitos funcionales ampliados
 
-- **RF-P01:** Editar publicaciones propias, incluyendo destino, texto y fotografía.
-- **RF-P02:** Ver una ruta/pantalla de detalle por publicación.
-- **RF-P03:** Feed personalizado por seguidos y paginación/carga progresiva.
-- **RF-P04:** Buscar también por título, descripción, país, ciudad y términos turísticos con paginación del servidor.
-- **RF-P05:** Subir archivos de imagen y guardarlos en almacenamiento seguro; la versión actual solo acepta una URL externa HTTPS.
-- **RF-P06:** Ver perfiles ajenos y su lista de publicaciones con visibilidad definida.
+- **RF-P01:** Hecho: editar publicaciones propias, incluyendo destino, texto y fotografía.
+- **RF-P02:** Hecho: abrir el detalle de una publicación con enlace compartible.
+- **RF-P03:** Hecho: priorizar el feed de seguidos y cargar más resultados por cursor.
+- **RF-P04:** Hecho: buscar en servidor por título, descripción, país y ciudad, con paginación.
+- **RF-P05:** Hecho para el prototipo local: subir PNG/JPG/WebP y almacenarlo en `data/uploads/`; en un alojamiento público se debe elegir almacenamiento de objetos persistente.
+- **RF-P06:** Hecho: consultar perfiles públicos y sus publicaciones recientes.
 - **RF-P07:** Recuperación de contraseña y verificación de correo.
-- **RF-P08:** Moderación/administración solo cuando exista una necesidad definida y se añadan roles y controles.
+- **RF-P08:** Hecho: hay rol, panel y controles de autorización para moderación.
 
 ## 3. Requisitos no funcionales
 
@@ -52,8 +52,8 @@ No hay roles persistidos en la base actual. La separación de permisos se basa e
 - **RNF-02 Integridad:** claves foráneas activadas por conexión, claves primarias y únicas, límites `CHECK`, cascada al borrar cuentas y claves compuestas para evitar likes/seguimientos duplicados.
 - **RNF-03 Privacidad:** la base local y secretos no se incluyen en Git; las respuestas autenticadas no se cachean.
 - **RNF-04 Facilidad de uso:** interfaz adaptable, navegación consistente, formularios con mensajes comprensibles y confirmación previa a publicar o borrar.
-- **RNF-05 Rendimiento:** limitar filas por página y evitar descargar el feed completo; imágenes con dimensiones razonables y carga diferida.
-- **RNF-06 Disponibilidad/recuperación:** copias de seguridad verificables, registros y despliegue documentado son objetivos pendientes.
+- **RNF-05 Rendimiento:** feed limitado a 20 por página con cursor, índices, lazy loading y caché de fotos locales; falta medir con carga real.
+- **RNF-06 Disponibilidad/recuperación:** healthcheck, logs rotativos y respaldo diario verificable en Compose; falta monitoreo externo y copia fuera del hosting.
 - **RNF-07 Compatibilidad:** verificar navegadores modernos y móvil mediante pruebas reales antes de declarar compatibilidad.
 
 ## 4. Historias de usuario
@@ -63,7 +63,7 @@ No hay roles persistidos en la base actual. La separación de permisos se basa e
 | HU01 | Como visitante, quiero ver una portada de viajes para entender la identidad del servicio. | Carrusel visible, cambia automáticamente y ofrece acceso a registro/login. | Hecha |
 | HU02 | Como visitante, quiero explorar publicaciones para descubrir destinos. | Feed público muestra foto, destino, autor y contenido. | Hecha |
 | HU03 | Como visitante, quiero crear una cuenta para participar. | Nombre, correo y clave validados; correo único; sesión iniciada al registrarme. | Hecha |
-| HU04 | Como viajero, quiero entrar y salir de mi cuenta para proteger mi acceso. | Login correcto crea cookie; datos erróneos fallan; logout revoca cookie/sesión. | Parcial: login y logout existen; revisar endurecimiento de sesión. |
+| HU04 | Como viajero, quiero entrar y salir de mi cuenta para proteger mi acceso. | Login correcto crea cookie; datos erróneos fallan; logout revoca cookie/sesión. | Hecha para el prototipo; Secure se activa en producción. |
 | HU05 | Como viajero, quiero cambiar mi nombre visible para mantener actualizado mi perfil. | 2–80 caracteres; solo modifica la cuenta de la sesión. | Hecha |
 | HU06 | Como viajero, quiero previsualizar una imagen HTTPS antes de publicar. | Carga, error visible, revisión y confirmación explícita antes de guardar. | Hecha en esta copia |
 | HU07 | Como viajero, quiero publicar una historia de viaje para compartirla. | URL, título, descripción, ciudad y país validados y guardados con autor. | Hecha (URL externa) |
@@ -71,12 +71,12 @@ No hay roles persistidos en la base actual. La separación de permisos se basa e
 | HU09 | Como viajero, quiero comentar una publicación para conversar sobre el destino. | Comentario 1–1000 caracteres asociado al autor y al post. | Hecha |
 | HU10 | Como viajero, quiero dar/quitar likes para expresar interés. | Una relación por usuario y publicación y contador actualizado. | Hecha |
 | HU11 | Como viajero, quiero seguir o dejar de seguir a otros viajeros. | No seguirse a sí mismo; no duplicar vínculos; solo operación autenticada. | Hecha |
-| HU12 | Como viajero, quiero filtrar el feed por ciudad o país. | Búsqueda sin distinguir mayúsculas/tildes y estado sin resultados. | Hecha en cliente, solo sobre filas cargadas |
-| HU13 | Como viajero, quiero ver y editar mi perfil completo. | Mostrar publicaciones, avatar y biografía; permitir actualizar los campos propios. | Parcial (solo nombre y representación básica) |
+| HU12 | Como viajero, quiero filtrar el feed por ciudad o país. | Búsqueda sin distinguir mayúsculas/tildes y estado sin resultados. | Hecha en servidor; resultados paginados |
+| HU13 | Como viajero, quiero ver y editar mi perfil completo. | Mostrar publicaciones, avatar y biografía; permitir actualizar los campos propios. | Hecha |
 | HU14 | Como viajero, quiero editar mis publicaciones para corregir datos. | Autor puede editar campos; otro usuario recibe rechazo; cambios persisten. | Hecha en esta copia |
-| HU15 | Como viajero, quiero encontrar destinos y publicaciones por palabras clave. | Búsqueda en servidor por ciudad, país y texto con resultados paginados. | Parcial (cliente: ciudad/país) |
-| HU16 | Como viajero, quiero abrir una publicación individual para consultar su conversación. | Ruta de detalle, autor, destino, imagen, likes y comentarios. | Pendiente |
-| HU17 | Como viajero, quiero priorizar a quienes sigo en el feed. | Orden y regla de fallback documentados; paginación estable. | Pendiente |
+| HU15 | Como viajero, quiero encontrar destinos y publicaciones por palabras clave. | Búsqueda en servidor por ciudad, país y texto con resultados paginados. | Hecha |
+| HU16 | Como viajero, quiero abrir una publicación individual para consultar su conversación. | Vista de detalle con enlace, autor, destino, imagen, likes y comentarios. | Hecha |
+| HU17 | Como viajero, quiero priorizar a quienes sigo en el feed. | Cuentas seguidas primero; resto como alternativa con cursor estable. | Hecha |
 | HU18 | Como visitante/usuario, quiero una interfaz adaptable para usar el sitio en móvil y escritorio. | Navegación y formularios utilizables en tamaños comunes y navegadores seleccionados. | Parcial; falta matriz de pruebas |
 
 ## 5. Priorización por valor y esfuerzo
@@ -101,61 +101,61 @@ Escala: prioridad **P0** bloquea seguridad o uso básico; **P1** aporta el núcl
 | Nº | Estado actual | Evidencia o brecha principal |
 |---:|---|---|
 | 1 | Hecho | Requisitos funcionales y no funcionales descritos arriba. |
-| 2 | Hecho | Visitante y viajero definidos; administrador fuera del alcance actual. |
+| 2 | Hecho | Visitante, viajero y administrador definidos; permisos de administrador implementados. |
 | 3 | Hecho | Historias con criterios resumidos y estado. |
 | 4 | Hecho | Priorización por valor, prioridad, esfuerzo y dependencias. |
 | 5 | Hecho | Arquitectura actual documentada en `ARQUITECTURA.md` y `DIAGRAMAS.md`. |
 | 6 | Hecho | SQLite local, inicializada desde `backend/database.sql`; no hay servidor DB remoto. |
 | 7 | Hecho | ER descrito en `DIAGRAMAS.md` y editable en draw.io. |
-| 8 | Parcial | La tabla almacena nombre, email, usuario, avatar y fecha; no incluye biografía, destino preferido ni fecha de viaje. Solo se registra el nombre editable. |
-| 9 | Hecho para URL | Tabla `posts` guarda URL de imagen y campos de publicación, no el binario de una foto. |
+| 8 | Hecho para el alcance actual | `users` guarda nombre, email, handle, avatar, biografía, rol y fechas; los campos editables tienen validación. |
+| 9 | Hecho | `posts` guarda campos del viaje y referencias HTTPS o `/media/...` a archivos persistidos fuera del frontend. |
 | 10 | Hecho | `comments` relaciona autor y publicación con claves foráneas. |
 | 11 | Hecho | `likes` y `follows`, claves compuestas; contador de likes guardado en posts. |
 | 12 | Hecho | PK, FK, UNIQUE, CHECK y `PRAGMA foreign_keys=ON`; revisar integridad en pruebas. |
 | 13 | Hecho | Portada con marca TravelSnap, mensaje y carrusel. |
-| 14 | Parcial | Navegación por tabs/acciones en la SPA; no hay vistas completas de perfil/detalle. |
+| 14 | Hecho | Navegación SPA entre feed, perfil, perfil público y administración; enlaces de detalle conservan el ID en la URL. |
 | 15 | Hecho | Formulario de registro con nombre/correo/clave y validación de servidor. |
 | 16 | Hecho | Formulario de login con validación. |
-| 17 | Parcial | Modal de perfil propio básico y edición de nombre; sin perfil público completo, biografía o avatar editable. |
-| 18 | Parcial | Feed visible; descarga todos los posts, sin paginación ni límite de tiempo. |
-| 19 | Hecho para URL | Formulario pide título, descripción, ciudad, país e imagen HTTPS; no carga archivos. |
+| 17 | Hecho | Perfil propio y público con nombre, avatar, biografía y publicaciones. |
+| 18 | Hecho | Feed con carga por cursor, búsqueda y lazy loading para imágenes. |
+| 19 | Hecho | Formulario valida URL HTTPS o archivo PNG/JPG/WebP, previsualiza y confirma antes de guardar. |
 | 20 | Hecho | Modal de lectura y creación de comentarios. |
-| 21 | Hecho en modo local | Servidor HTTP de Python y rutas API; aún no lo configuramos para producción. |
+| 21 | Hecho como prototipo y configuración base | Servidor Python HTTP local y contenedor listo para proxy TLS; aún falta elegir hosting y configurar el dominio. |
 | 22 | Hecho | `sqlite3`, conexión por solicitud, inicialización desde SQL. |
 | 23 | Hecho | Valida correo/nombre/clave y unicidad en DB; handle generado. |
 | 24 | Hecho | Verifica PBKDF2 y usa comparación constante. |
-| 25 | Parcial | Token aleatorio hash guardado, expiración 14 días, cookie HttpOnly/SameSite; falta `Secure` en HTTPS y limpieza más sistemática. |
+| 25 | Hecho para el prototipo | Token aleatorio hash, vencimiento, revocación al salir, cookie HttpOnly/SameSite y Secure cuando `TRAVELSNAP_ENV=production`. |
 | 26 | Hecho para CRUD | API permite consultar feed, crear, editar y eliminar con controles de propietario; paginación y detalle se controlan en los puntos 33 y 36. |
 | 27 | Hecho básico | GET y POST de comentarios con sesión para crear. |
 | 28 | Hecho | POST/DELETE, clave única evita likes repetidos y contador se ajusta. |
 | 29 | Hecho básico | POST/DELETE y control de duplicados/autoseguimiento. |
-| 30 | Parcial | Validaciones y login para escrituras; falta cobertura sistemática y control de abuso/rate limiting. |
-| 31 | Pendiente | Solo URL HTTPS; no hay recepción ni almacenamiento de archivo. |
-| 32 | Parcial | PATCH permite cambiar nombre; no biografía/avatar u otros datos. |
-| 33 | Pendiente | No hay vista ni endpoint de detalle individual dedicado. |
-| 34 | Pendiente | El feed es cronológico global, no prioriza seguidos. |
+| 30 | Hecho para rutas actuales | Validaciones, sesión, permisos de propiedad/rol, rechazo de Origin externo y rate limit de fallos de login. |
+| 31 | Hecho para almacenamiento local persistente | Acepta PNG/JPG/WebP hasta 5 MB, verifica tipo y firma, asigna nombre aleatorio y guarda en `data/uploads/`. Un servicio de objetos externo queda por elegir para producción. |
+| 32 | Hecho | PATCH actualiza nombre, biografía y avatar; valida sesión y datos en servidor. |
+| 33 | Hecho | GET `/api/posts/{id}` y detalle enlazable muestran publicación y comentarios. |
+| 34 | Hecho | El feed coloca primero contenido de cuentas seguidas y después el resto. |
 | 35 | Hecho | API busca en ciudad, país, título y descripción de todas las publicaciones; ignora tildes y mayúsculas. |
-| 36 | Pendiente | API devuelve todas las publicaciones; no hay cursor/limit. |
+| 36 | Hecho | `GET /api/posts` admite cursor y límite acotado; hay botón “Cargar más historias”. |
 | 37 | Hecho | Edición y borrado propios validan sesión y propiedad; los campos editables se validan en cliente y servidor. |
 | 38 | Hecho | PBKDF2-HMAC-SHA256, sal individual aleatoria de 16 bytes y 310.000 iteraciones. |
-| 39 | Parcial | Hash de token, vencimiento, revocación al salir, HttpOnly y SameSite; falta Secure en producción, rotación/limpieza y revisión CSRF según despliegue. |
-| 40 | Parcial | Backend toma identidad de sesión y protege PATCH de cuenta/delete post/acciones; ampliar pruebas negativas para todos los endpoints/recursos. |
-| 41 | Parcial | Hay una prueba automatizada de HU05; falta cobertura unitaria de validadores, auth, likes, follows, posts y comentarios. |
-| 42 | Parcial | La prueba HU05 atraviesa HTTP y SQLite temporal; falta cobertura de flujos frontend/API/DB y regresión amplia. |
-| 43 | Pendiente | No hay pruebas de seguridad documentadas ni análisis sistemático. |
-| 44 | Pendiente | No existe medición o perfilado; feed sin paginar. |
-| 45 | Parcial | CSS adaptable; no hay matriz documentada de navegador/dispositivo validada. |
-| 46 | Parcial | `backend/backup_database.py` crea una copia consistente y la verifica; la recuperación es manual y no hay programación automática ni réplica externa. |
-| 47 | Pendiente | Solo entorno local; no hay configuración de despliegue/secretos. |
-| 48 | Pendiente | No hay dominio ni TLS de producción. |
-| 49 | Pendiente | No está desplegado; SQLite es local. |
-| 50 | Parcial | Accesos HTTP se imprimen a consola; no hay log persistente, métricas ni alertas. |
+| 39 | Hecho para el prototipo | Cookies HttpOnly/SameSite, Secure en producción, revocación, expiración, validación de Origin y límite temporal de intentos fallidos de login. |
+| 40 | Hecho en endpoints cubiertos | La API deriva la identidad de la sesión, comprueba propiedad/rol y rechaza escrituras desde otro Origin. |
+| 41 | Hecho para validadores y utilidades cubiertas | Tests unitarios de búsqueda, URL de imágenes, cursores y cookie segura; integración cubre flujos HTTP principales. |
+| 42 | Parcial | Suite HTTP atraviesa API y SQLite temporal; todavía no hay pruebas automatizadas de navegador/frontend real. |
+| 43 | Hecho como revisión básica automatizada | Pruebas de Origin, autorización, sesión, cursor, carga de imagen y validación; no sustituye una auditoría externa. |
+| 44 | Parcial | Se añadieron índice de cursor, consultas limitadas, keyset pagination, lazy loading y cache de medios; falta benchmark de producción. |
+| 45 | Parcial | CSS responsive para escritorio/móvil; la matriz de verificación en dispositivos y navegadores queda pendiente. |
+| 46 | Hecho para un despliegue Compose de una instancia | Servicio programado genera respaldos diarios verificados y rota a 30; restauración documentada y manual. Configurar una copia externa adicional para producción. |
+| 47 | Hecho como configuración base | Dockerfile/Compose, volúmenes persistentes, variables de entorno, proceso no-root, healthcheck, logs y cookie segura. Falta configurar el proveedor elegido. |
+| 48 | Pendiente | El proyecto queda listo para ir detrás de un proxy TLS; falta dominio y certificado del equipo. |
+| 49 | Pendiente | No hay proveedor ni dominio definidos; Docker prepara el artefacto, pero la aplicación aún no está publicada. |
+| 50 | Parcial | Log rotativo y endpoint `/api/health` con healthcheck; faltan métricas y alertas externas. |
 | 51 | Hecho para el prototipo | README, instalación, API, requisitos, historias, arquitectura, esquema, ER, pruebas y límites están documentados. |
 | 52 | Hecho para el proceso del prototipo | `MANTENIMIENTO.md` define revisión, ramas, CI, asignación de responsable por sprint, respaldos y respuesta ante fallos; tareas de producción siguen pendientes en sus issues. |
 
 ## 7. Decisiones y límites de alcance
 
 - El prototipo usa SQLite porque es local, no requiere instalación de un servicio y permite demostrar relaciones y restricciones. Para producción con múltiples instancias habría que migrar y probar un motor servidor.
-- Las fotografías son URL HTTPS externas. Para aceptar archivos se debe elegir almacenamiento, tamaño/formato máximo, escaneo, políticas de retención y secretos; no se simula esa capacidad.
-- Las funciones que necesitan cuentas de hosting, credenciales, dominio, almacenamiento externo o una decisión del equipo (roles admin, moderación, recuperación de contraseña) quedan como trabajo pendiente y requieren configuración real.
+- Las fotos pueden ser URL HTTPS o archivos PNG/JPG/WebP hasta 5 MB. El prototipo las conserva en un volumen local persistente; un despliegue escalable requiere elegir almacenamiento de objetos, política de retención y credenciales.
+- Dominio, certificado, hosting y almacenamiento externo requieren que el equipo elija y configure sus cuentas; no se marcan como desplegados sin esa configuración real.
 - No subimos la base local al repositorio; `backend/database.sql` crea el esquema y los datos de demostración.
