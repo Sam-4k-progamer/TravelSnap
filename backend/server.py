@@ -4,11 +4,17 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import base64
+import binascii
 import json
+import logging
+from logging.handlers import RotatingFileHandler
 import os
 import re
 import secrets
 import sqlite3
+import struct
+import threading
 import time
 import unicodedata
 from contextlib import contextmanager
@@ -21,14 +27,19 @@ from urllib.parse import parse_qs, urlparse
 BACKEND_DIR = Path(__file__).resolve().parent
 ROOT = BACKEND_DIR.parent
 FRONTEND_DIR = ROOT / "frontend"
-DATA_DIR = ROOT / "data"
-DB_PATH = DATA_DIR / "travelsnap.sqlite3"
-HOST = "127.0.0.1"
-PORT = 8000
+DATA_DIR = Path(os.environ.get("TRAVELSNAP_DATA_DIR", ROOT / "data")).resolve()
+DB_PATH = Path(os.environ.get("TRAVELSNAP_DB_PATH", DATA_DIR / "travelsnap.sqlite3")).resolve()
+HOST = os.environ.get("TRAVELSNAP_HOST", "127.0.0.1")
+PORT = int(os.environ.get("PORT", os.environ.get("TRAVELSNAP_PORT", "8000")))
 SESSION_COOKIE = "travelsnap_session"
 SESSION_TTL = 60 * 60 * 24 * 14
 PASSWORD_ROUNDS = 310_000
-MAX_BODY = 64 * 1024
+MAX_BODY = 7 * 1024 * 1024
+PAGE_SIZE = 20
+MAX_UPLOAD_BYTES = 5 * 1024 * 1024
+COOKIE_SECURE = os.environ.get("TRAVELSNAP_COOKIE_SECURE", "").lower() in {"1", "true", "yes"} or os.environ.get("TRAVELSNAP_ENV", "").lower() == "production"
+LOGIN_ATTEMPTS: dict[str, list[float]] = {}
+LOGIN_LOCK = threading.Lock()
 # Cuenta administradora inicial (solo se crea si no existe ningún administrador).
 ADMIN_EMAIL = os.environ.get("TRAVELSNAP_ADMIN_EMAIL", "admin@travelsnap.demo").strip().lower()
 ADMIN_PASSWORD = os.environ.get("TRAVELSNAP_ADMIN_PASSWORD", "Admin12345!")
@@ -43,6 +54,7 @@ def connect_db():
     connection = sqlite3.connect(DB_PATH, timeout=10)
     connection.row_factory = sqlite3.Row
     connection.execute("PRAGMA foreign_keys = ON")
+    connection.execute("PRAGMA busy_timeout = 10000")
     connection.create_function("travelsnap_normalize", 1, normalize_search, deterministic=True)
     try:
         yield connection
@@ -63,10 +75,16 @@ def init_db() -> None:
         if "request_key" not in comment_columns:
             db.execute("ALTER TABLE comments ADD COLUMN request_key TEXT")
         db.execute("CREATE UNIQUE INDEX IF NOT EXISTS comments_user_request ON comments(user_id,request_key) WHERE request_key IS NOT NULL")
+        db.execute("CREATE INDEX IF NOT EXISTS posts_feed_cursor ON posts(created_at DESC,id DESC)")
+        db.execute("CREATE INDEX IF NOT EXISTS posts_by_user_cursor ON posts(user_id,created_at DESC,id DESC)")
+        db.execute("CREATE INDEX IF NOT EXISTS follows_by_follower ON follows(follower_id,followed_id)")
+        db.execute("CREATE INDEX IF NOT EXISTS comments_by_post ON comments(post_id,created_at,id)")
         db.execute("DELETE FROM sessions WHERE expires_at < ?", (int(time.time()),))
         user_columns = {row["name"] for row in db.execute("PRAGMA table_info(users)")}
         if "role" not in user_columns:
             db.execute("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'user'")
+        if "bio" not in user_columns:
+            db.execute("ALTER TABLE users ADD COLUMN bio TEXT NOT NULL DEFAULT ''")
         ensure_admin(db)
 
 
@@ -85,7 +103,125 @@ def ensure_admin(db: sqlite3.Connection) -> None:
 
 
 def user_payload(row: sqlite3.Row) -> dict:
-    return {"id": row["id"], "name": row["name"], "email": row["email"], "handle": row["handle"], "avatar": row["avatar"], "role": row["role"]}
+    return {"id": row["id"], "name": row["name"], "email": row["email"], "handle": row["handle"], "avatar": row["avatar"], "bio": row["bio"], "role": row["role"]}
+
+
+def save_uploaded_image(value: object) -> str:
+    """Decode a bounded base64 image, verify its signature, then store it outside Git."""
+    if not isinstance(value, str) or len(value) > (MAX_UPLOAD_BYTES * 4 // 3 + 256):
+        raise ValueError("La imagen supera el límite de 5 MB.")
+    match = re.fullmatch(r"data:image/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)", value)
+    if not match:
+        raise ValueError("Usa una imagen PNG, JPG o WebP válida.")
+    ext = {"jpeg": ".jpg", "png": ".png", "webp": ".webp"}[match.group(1)]
+    try:
+        raw = base64.b64decode(match.group(2), validate=True)
+    except (binascii.Error, ValueError):
+        raise ValueError("El archivo de imagen no es válido.")
+    if not raw or len(raw) > MAX_UPLOAD_BYTES:
+        raise ValueError("La imagen supera el límite de 5 MB.")
+    signatures = {".jpg": raw.startswith(b"\xff\xd8\xff"), ".png": raw.startswith(b"\x89PNG\r\n\x1a\n"), ".webp": raw.startswith(b"RIFF") and raw[8:12] == b"WEBP"}
+    if not signatures[ext] or not safe_image_dimensions(ext, raw):
+        raise ValueError("El contenido del archivo no coincide con su formato.")
+    upload_dir = DATA_DIR / "uploads"
+    upload_dir.mkdir(parents=True, exist_ok=True)
+    filename = secrets.token_hex(20) + ext
+    (upload_dir / filename).write_bytes(raw)
+    return f"/media/{filename}"
+
+
+def safe_image_dimensions(ext: str, raw: bytes) -> bool:
+    """Require readable dimensions and cap decoded images to avoid pixel bombs."""
+    width = height = 0
+    if ext == ".png" and len(raw) >= 33 and raw[12:16] == b"IHDR":
+        width, height = struct.unpack(">II", raw[16:24])
+    elif ext == ".jpg" and raw.endswith(b"\xff\xd9"):
+        offset = 2
+        start_of_frame = {0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF}
+        while offset + 4 < len(raw):
+            if raw[offset] != 0xFF:
+                offset += 1
+                continue
+            while offset < len(raw) and raw[offset] == 0xFF:
+                offset += 1
+            if offset >= len(raw):
+                break
+            marker = raw[offset]
+            offset += 1
+            if marker in {0xD8, 0xD9} or 0xD0 <= marker <= 0xD7:
+                continue
+            if offset + 2 > len(raw):
+                break
+            length = int.from_bytes(raw[offset:offset + 2], "big")
+            if length < 2 or offset + length > len(raw):
+                break
+            if marker in start_of_frame and length >= 7:
+                height = int.from_bytes(raw[offset + 3:offset + 5], "big")
+                width = int.from_bytes(raw[offset + 5:offset + 7], "big")
+                break
+            if marker == 0xDA:
+                break
+            offset += length
+    elif ext == ".webp" and len(raw) >= 30 and int.from_bytes(raw[4:8], "little") + 8 <= len(raw):
+        offset = 12
+        while offset + 8 <= len(raw):
+            kind = raw[offset:offset + 4]
+            length = int.from_bytes(raw[offset + 4:offset + 8], "little")
+            start = offset + 8
+            if start + length > len(raw):
+                break
+            if kind == b"VP8X" and length >= 10:
+                width = 1 + int.from_bytes(raw[start + 4:start + 7], "little")
+                height = 1 + int.from_bytes(raw[start + 7:start + 10], "little")
+            elif kind == b"VP8L" and length >= 5 and raw[start] == 0x2F:
+                bits = int.from_bytes(raw[start + 1:start + 5], "little")
+                width = 1 + (bits & 0x3FFF)
+                height = 1 + ((bits >> 14) & 0x3FFF)
+            elif kind == b"VP8 " and length >= 10 and raw[start + 3:start + 6] == b"\x9d\x01\x2a":
+                width = int.from_bytes(raw[start + 6:start + 8], "little") & 0x3FFF
+                height = int.from_bytes(raw[start + 8:start + 10], "little") & 0x3FFF
+            if width and height:
+                break
+            offset = start + length + (length & 1)
+    return 0 < width <= 12000 and 0 < height <= 12000 and width * height <= 40_000_000
+
+
+def valid_image_reference(value: object) -> bool:
+    if valid_image_url(value):
+        return True
+    return isinstance(value, str) and bool(re.fullmatch(r"/media/[a-f0-9]{40}\.(?:jpg|png|webp)", value))
+
+
+def cursor_encode(priority: int, created_at: str, post_id: str) -> str:
+    raw = json.dumps([priority, created_at, post_id], separators=(",", ":")).encode()
+    return base64.urlsafe_b64encode(raw).decode().rstrip("=")
+
+
+def cursor_decode(value: str) -> tuple[int, str, str]:
+    try:
+        raw = base64.urlsafe_b64decode(value + "=" * (-len(value) % 4))
+        priority, created_at, post_id = json.loads(raw)
+        if priority not in (0, 1) or not isinstance(created_at, str) or not isinstance(post_id, str):
+            raise ValueError
+        return priority, created_at, post_id
+    except (ValueError, TypeError, json.JSONDecodeError, binascii.Error):
+        raise ValueError("Cursor de paginación inválido.")
+
+
+def configure_logging() -> None:
+    log_dir = ROOT / "logs"
+    log_dir.mkdir(exist_ok=True)
+    handler = RotatingFileHandler(log_dir / "travelsnap.log", maxBytes=2_000_000, backupCount=5, encoding="utf-8")
+    logging.basicConfig(level=logging.INFO, handlers=[handler, logging.StreamHandler()], format="%(asctime)s %(levelname)s %(message)s")
+
+
+def delete_upload_if_unused(value: str) -> None:
+    if not isinstance(value, str) or not re.fullmatch(r"/media/[a-f0-9]{40}\.(?:jpg|png|webp)", value):
+        return
+    with connect_db() as db:
+        used = db.execute("SELECT 1 FROM posts WHERE image_url=? UNION SELECT 1 FROM users WHERE avatar=? LIMIT 1", (value, value)).fetchone()
+    if not used:
+        (DATA_DIR / "uploads" / Path(value).name).unlink(missing_ok=True)
 
 
 def add_notification(db: sqlite3.Connection, recipient_id: str, actor_id: str, kind: str, post_id: str | None = None) -> None:
@@ -120,7 +256,33 @@ class TravelSnapHandler(SimpleHTTPRequestHandler):
     def end_headers(self):
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "strict-origin-when-cross-origin")
+        self.send_header("Content-Security-Policy", "default-src 'self'; img-src 'self' https: data: blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'")
         super().end_headers()
+
+    def safe_write_origin(self) -> bool:
+        origin = self.headers.get("Origin")
+        fetch_site = self.headers.get("Sec-Fetch-Site", "").lower()
+        if fetch_site == "cross-site":
+            return False
+        if origin:
+            return urlparse(origin).netloc.lower() == self.headers.get("Host", "").lower()
+        return True
+
+    def login_rate_limited(self) -> bool:
+        now = time.time()
+        key = self.client_address[0]
+        with LOGIN_LOCK:
+            attempts = [stamp for stamp in LOGIN_ATTEMPTS.get(key, []) if now - stamp < 60]
+            LOGIN_ATTEMPTS[key] = attempts
+            return len(attempts) >= 10
+
+    def record_login_failure(self, failed: bool) -> None:
+        key = self.client_address[0]
+        with LOGIN_LOCK:
+            if failed:
+                LOGIN_ATTEMPTS.setdefault(key, []).append(time.time())
+            else:
+                LOGIN_ATTEMPTS.pop(key, None)
 
     def send_json(self, status: int, data: object, extra_headers: list[tuple[str, str]] | None = None):
         raw = json.dumps(data, ensure_ascii=False).encode("utf-8")
@@ -187,11 +349,29 @@ class TravelSnapHandler(SimpleHTTPRequestHandler):
         token = secrets.token_urlsafe(32)
         digest = hashlib.sha256(token.encode("utf-8")).hexdigest()
         db.execute("INSERT INTO sessions(token_hash,user_id,expires_at) VALUES(?,?,?)", (digest, user_id, int(time.time()) + SESSION_TTL))
-        return f"{SESSION_COOKIE}={token}; Path=/; HttpOnly; SameSite=Strict; Max-Age={SESSION_TTL}"
+        secure = "; Secure" if COOKIE_SECURE else ""
+        return f"{SESSION_COOKIE}={token}; Path=/; HttpOnly; SameSite=Strict; Max-Age={SESSION_TTL}{secure}"
 
     def do_GET(self):
         parsed = urlparse(self.path)
         path = parsed.path
+        if path.startswith("/media/"):
+            filename = path.removeprefix("/media/")
+            if not re.fullmatch(r"[a-f0-9]{40}\.(?:jpg|png|webp)", filename):
+                return self.send_error(HTTPStatus.NOT_FOUND)
+            file_path = DATA_DIR / "uploads" / filename
+            try:
+                raw = file_path.read_bytes()
+            except OSError:
+                return self.send_error(HTTPStatus.NOT_FOUND)
+            content_type = {".jpg": "image/jpeg", ".png": "image/png", ".webp": "image/webp"}.get(file_path.suffix, "application/octet-stream")
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", content_type)
+            self.send_header("Content-Length", str(len(raw)))
+            self.send_header("Cache-Control", "public, max-age=86400, immutable")
+            self.end_headers()
+            self.wfile.write(raw)
+            return
         if not path.startswith("/api/"):
             public_files = {"/", "/index.html", "/app.js", "/admin.js", "/styles.css", "/admin.css"}
             if path not in public_files:
@@ -199,6 +379,9 @@ class TravelSnapHandler(SimpleHTTPRequestHandler):
             self.path = "/index.html" if path == "/" else path
             return super().do_GET()
         with connect_db() as db:
+            if path == "/api/health":
+                db.execute("SELECT 1").fetchone()
+                return self.send_json(HTTPStatus.OK, {"status": "ok"})
             if path == "/api/me":
                 user = self.current_user(db)
                 if user is None:
@@ -235,29 +418,80 @@ class TravelSnapHandler(SimpleHTTPRequestHandler):
                 query = parse_qs(parsed.query).get("q", [""])[0].strip()
                 if len(query) > 80:
                     return self.send_json(HTTPStatus.BAD_REQUEST, {"error": "La búsqueda debe tener máximo 80 caracteres."})
-                sql = """SELECT p.*,u.name,u.handle,u.avatar,
+                raw_limit = parse_qs(parsed.query).get("limit", [str(PAGE_SIZE)])[0]
+                try:
+                    limit = max(1, min(50, int(raw_limit)))
+                except ValueError:
+                    return self.send_json(HTTPStatus.BAD_REQUEST, {"error": "El límite de página no es válido."})
+                try:
+                    cursor_value = parse_qs(parsed.query).get("cursor", [None])[0]
+                    if cursor_value is not None and len(cursor_value) > 256:
+                        raise ValueError("Cursor de paginación inválido.")
+                    cursor = cursor_decode(cursor_value) if cursor_value is not None else None
+                except ValueError as error:
+                    return self.send_json(HTTPStatus.BAD_REQUEST, {"error": str(error)})
+                sql = """SELECT p.*,u.name,u.handle,u.avatar,u.bio,
                     CASE WHEN l.user_id IS NULL THEN 0 ELSE 1 END AS liked_by_me,
-                    CASE WHEN p.user_id=? THEN 1 ELSE 0 END AS owned_by_me
+                    CASE WHEN p.user_id=? THEN 1 ELSE 0 END AS owned_by_me,
+                    CASE WHEN f.followed_id IS NULL THEN 1 ELSE 0 END AS feed_priority
                     FROM posts p JOIN users u ON u.id=p.user_id
                     LEFT JOIN likes l ON l.post_id=p.id AND l.user_id=?
+                    LEFT JOIN follows f ON f.followed_id=p.user_id AND f.follower_id=?
                     """
-                params: list[object] = [user["id"] if user else "", user["id"] if user else ""]
+                params: list[object] = [user["id"] if user else "", user["id"] if user else "", user["id"] if user else ""]
                 if query:
                     escaped = normalize_search(query).replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
                     pattern = f"%{escaped}%"
-                    sql += """WHERE travelsnap_normalize(p.city) LIKE ? ESCAPE '\\'
+                    sql += """WHERE (travelsnap_normalize(p.city) LIKE ? ESCAPE '\\'
                         OR travelsnap_normalize(p.country) LIKE ? ESCAPE '\\'
                         OR travelsnap_normalize(p.title) LIKE ? ESCAPE '\\'
-                        OR travelsnap_normalize(p.description) LIKE ? ESCAPE '\\'
+                        OR travelsnap_normalize(p.description) LIKE ? ESCAPE '\\')
                         """
                     params.extend([pattern] * 4)
-                rows = db.execute(sql + " ORDER BY p.created_at DESC,p.id", params).fetchall()
+                if cursor:
+                    priority, created_at, post_id = cursor
+                    sql += " AND (" if "WHERE" in sql else " WHERE ("
+                    sql += "(CASE WHEN f.followed_id IS NULL THEN 1 ELSE 0 END)>? OR ((CASE WHEN f.followed_id IS NULL THEN 1 ELSE 0 END)=? AND (p.created_at<? OR (p.created_at=? AND p.id<?)))"
+                    sql += ")"
+                    params.extend([priority, priority, created_at, created_at, post_id])
+                rows = db.execute(sql + " ORDER BY feed_priority ASC,p.created_at DESC,p.id DESC LIMIT ?", [*params, limit + 1]).fetchall()
+                has_more = len(rows) > limit
+                rows = rows[:limit]
                 posts = [{"id": r["id"], "name": r["name"], "handle": r["handle"], "avatar": r["avatar"],
                           "image": r["image_url"], "title": r["title"], "description": r["description"],
                           "city": r["city"], "country": r["country"], "likes": r["likes_count"],
                           "liked": bool(r["liked_by_me"]), "owner": "me" if r["owned_by_me"] else r["user_id"],
-                          "date": r["display_date"]} for r in rows]
-                return self.send_json(HTTPStatus.OK, {"posts": posts})
+                          "date": r["display_date"], "bio": r["bio"]} for r in rows]
+                next_cursor = cursor_encode(rows[-1]["feed_priority"], rows[-1]["created_at"], rows[-1]["id"]) if has_more and rows else None
+                return self.send_json(HTTPStatus.OK, {"posts": posts, "next_cursor": next_cursor})
+            if path.startswith("/api/posts/") and not path.endswith("/comments") and not path.endswith("/likes"):
+                post_id = path.removeprefix("/api/posts/").strip("/")
+                viewer = self.current_user(db)
+                viewer_id = viewer["id"] if viewer else ""
+                row = db.execute("""SELECT p.*,u.name,u.handle,u.avatar,
+                    CASE WHEN l.user_id IS NULL THEN 0 ELSE 1 END AS liked_by_me,
+                    CASE WHEN p.user_id=? THEN 1 ELSE 0 END AS owned_by_me
+                    FROM posts p JOIN users u ON u.id=p.user_id LEFT JOIN likes l ON l.post_id=p.id AND l.user_id=?
+                    WHERE p.id=?""", (viewer_id, viewer_id, post_id)).fetchone()
+                if row is None:
+                    return self.send_json(HTTPStatus.NOT_FOUND, {"error": "La publicación no existe."})
+                post = {"id": row["id"], "name": row["name"], "handle": row["handle"], "avatar": row["avatar"], "image": row["image_url"], "title": row["title"], "description": row["description"], "city": row["city"], "country": row["country"], "likes": row["likes_count"], "liked": bool(row["liked_by_me"]), "owner": "me" if row["owned_by_me"] else row["user_id"], "date": row["display_date"]}
+                comments = db.execute("SELECT COUNT(*) FROM comments WHERE post_id=?", (post_id,)).fetchone()[0]
+                return self.send_json(HTTPStatus.OK, {"post": post, "comment_count": comments})
+            if path.startswith("/api/users/"):
+                handle = path.removeprefix("/api/users/").strip("/")
+                profile = db.execute("SELECT id,name,handle,avatar,bio FROM users WHERE handle=? COLLATE NOCASE AND role<>'admin'", (handle,)).fetchone()
+                if profile is None:
+                    return self.send_json(HTTPStatus.NOT_FOUND, {"error": "No encontramos ese perfil."})
+                viewer = self.current_user(db)
+                viewer_id = viewer["id"] if viewer else ""
+                profile_posts = db.execute("""SELECT p.*,u.name,u.handle,u.avatar,
+                    CASE WHEN l.user_id IS NULL THEN 0 ELSE 1 END AS liked_by_me
+                    FROM posts p JOIN users u ON u.id=p.user_id
+                    LEFT JOIN likes l ON l.post_id=p.id AND l.user_id=?
+                    WHERE p.user_id=? ORDER BY p.created_at DESC,p.id DESC LIMIT ?""", (viewer_id, profile["id"], PAGE_SIZE)).fetchall()
+                posts = [{"id": r["id"], "name": r["name"], "handle": r["handle"], "avatar": r["avatar"], "image": r["image_url"], "title": r["title"], "description": r["description"], "city": r["city"], "country": r["country"], "likes": r["likes_count"], "liked": bool(r["liked_by_me"]), "owner": "me" if viewer_id == r["user_id"] else r["user_id"], "date": r["display_date"]} for r in profile_posts]
+                return self.send_json(HTTPStatus.OK, {"profile": dict(profile), "posts": posts})
             if path.startswith("/api/posts/") and path.endswith("/comments"):
                 post_id = path[len("/api/posts/"):-len("/comments")].strip("/")
                 if not db.execute("SELECT 1 FROM posts WHERE id=?", (post_id,)).fetchone():
@@ -279,11 +513,16 @@ class TravelSnapHandler(SimpleHTTPRequestHandler):
 
     def do_POST(self):
         path = urlparse(self.path).path
+        if not self.safe_write_origin():
+            return self.send_json(HTTPStatus.FORBIDDEN, {"error": "Origen de solicitud no permitido."})
         try:
             payload = self.read_json()
         except ValueError as error:
             return self.send_json(HTTPStatus.BAD_REQUEST, {"error": str(error)})
 
+        if path == "/api/login":
+            if self.login_rate_limited():
+                return self.send_json(HTTPStatus.TOO_MANY_REQUESTS, {"error": "Demasiados intentos. Espera un minuto e inténtalo de nuevo."})
         if path in ("/api/register", "/api/login"):
             email = str(payload.get("email", "")).strip().lower()
             password = payload.get("password", "")
@@ -316,10 +555,13 @@ class TravelSnapHandler(SimpleHTTPRequestHandler):
                 else:
                     user = db.execute("SELECT * FROM users WHERE email=? COLLATE NOCASE", (email,)).fetchone()
                     if user is None or user["password_hash"] is None:
+                        self.record_login_failure(True)
                         return self.send_json(HTTPStatus.UNAUTHORIZED, {"error": "Correo o contraseña incorrectos."})
                     candidate = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), user["password_salt"], PASSWORD_ROUNDS)
                     if not hmac.compare_digest(candidate, user["password_hash"]):
+                        self.record_login_failure(True)
                         return self.send_json(HTTPStatus.UNAUTHORIZED, {"error": "Correo o contraseña incorrectos."})
+                    self.record_login_failure(False)
                 session_cookie = self.create_session(db, user["id"])
                 db.commit()
                 return self.send_json(HTTPStatus.OK, {"user": user_payload(user)}, [("Set-Cookie", session_cookie)])
@@ -330,7 +572,8 @@ class TravelSnapHandler(SimpleHTTPRequestHandler):
                 with connect_db() as db:
                     db.execute("DELETE FROM sessions WHERE token_hash=?", (hashlib.sha256(token.encode()).hexdigest(),))
                     db.commit()
-            return self.send_json(HTTPStatus.OK, {"ok": True}, [("Set-Cookie", f"{SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0")])
+            secure = "; Secure" if COOKIE_SECURE else ""
+            return self.send_json(HTTPStatus.OK, {"ok": True}, [("Set-Cookie", f"{SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0{secure}")])
 
         if path == "/api/posts":
             with connect_db() as db:
@@ -338,19 +581,25 @@ class TravelSnapHandler(SimpleHTTPRequestHandler):
                 if user is None:
                     return
                 image = payload.get("image", "")
+                image_data = payload.get("image_data")
                 title = payload.get("title")
                 description = payload.get("description")
                 city = payload.get("city")
                 country = payload.get("country")
 
                 values = (title, description, city, country)
-                if not valid_image_url(image) or any(not isinstance(value, str) for value in values):
+                if (image_data is None and not valid_image_url(image)) or any(not isinstance(value, str) for value in values):
                     return self.send_json(HTTPStatus.BAD_REQUEST, {"error": "Revisa la foto y los campos de la publicación."})
 
                 title, description, city, country = (value.strip() for value in values)
 
                 if not (1 <= len(title) <= 90) or not (1 <= len(description) <= 300) or not (1 <= len(city) <= 80) or not (1 <= len(country) <= 80):
                     return self.send_json(HTTPStatus.BAD_REQUEST, {"error": "Revisa la foto y los campos de la publicación."})
+                if image_data is not None:
+                    try:
+                        image = save_uploaded_image(image_data)
+                    except ValueError as error:
+                        return self.send_json(HTTPStatus.BAD_REQUEST, {"error": str(error)})
                 post_id = secrets.token_hex(12)
                 db.execute("INSERT INTO posts(id,user_id,image_url,title,description,city,country,display_date) VALUES(?,?,?,?,?,?,?,'ahora')",
                            (post_id, user["id"], image, title, description, city, country))
@@ -425,6 +674,8 @@ class TravelSnapHandler(SimpleHTTPRequestHandler):
 
     def do_PATCH(self):
         path = urlparse(self.path).path
+        if not self.safe_write_origin():
+            return self.send_json(HTTPStatus.FORBIDDEN, {"error": "Origen de solicitud no permitido."})
         if path == "/api/notifications/read-all" or path.startswith("/api/notifications/"):
             with connect_db() as db:
                 user = self.require_user(db)
@@ -459,21 +710,33 @@ class TravelSnapHandler(SimpleHTTPRequestHandler):
                 except ValueError as error:
                     return self.send_json(HTTPStatus.BAD_REQUEST, {"error": str(error)})
                 image = payload.get("image", "")
+                image_data = payload.get("image_data")
                 title = payload.get("title")
                 description = payload.get("description")
                 city = payload.get("city")
                 country = payload.get("country")
                 values = (title, description, city, country)
-                if not valid_image_url(image) or any(not isinstance(value, str) for value in values):
+                if (image_data is None and not valid_image_reference(image)) or any(not isinstance(value, str) for value in values):
                     return self.send_json(HTTPStatus.BAD_REQUEST, {"error": "Revisa la foto y los campos de la publicación."})
                 title, description, city, country = (value.strip() for value in values)
                 if not (1 <= len(title) <= 90 and 1 <= len(description) <= 300 and 1 <= len(city) <= 80 and 1 <= len(country) <= 80):
                     return self.send_json(HTTPStatus.BAD_REQUEST, {"error": "Revisa la foto y los campos de la publicación."})
+                existing_post = db.execute("SELECT image_url FROM posts WHERE id=? AND (user_id=? OR ?='admin')", (post_id, user["id"], user["role"])).fetchone()
+                if existing_post is None:
+                    return self.send_json(HTTPStatus.NOT_FOUND, {"error": "No se encontró una publicación propia para editar."})
+                old_image = existing_post["image_url"]
+                if image_data is not None:
+                    try:
+                        image = save_uploaded_image(image_data)
+                    except ValueError as error:
+                        return self.send_json(HTTPStatus.BAD_REQUEST, {"error": str(error)})
                 cursor = db.execute("""UPDATE posts SET image_url=?,title=?,description=?,city=?,country=?
                     WHERE id=? AND (user_id=? OR ?='admin')""", (image, title, description, city, country, post_id, user["id"], user["role"]))
                 if cursor.rowcount == 0:
                     return self.send_json(HTTPStatus.NOT_FOUND, {"error": "No se encontró una publicación propia para editar."})
                 db.commit()
+                if old_image != image:
+                    delete_upload_if_unused(old_image)
                 return self.send_json(HTTPStatus.OK, {"ok": True})
         if path != "/api/me":
             return self.send_json(HTTPStatus.NOT_FOUND, {"error": "No se encontró el recurso."})
@@ -485,20 +748,35 @@ class TravelSnapHandler(SimpleHTTPRequestHandler):
                 payload = self.read_json()
             except ValueError as error:
                 return self.send_json(HTTPStatus.BAD_REQUEST, {"error": str(error)})
-            name = payload.get("name")
-            if not isinstance(name, str):
-                return self.send_json(HTTPStatus.BAD_REQUEST, {"error": "El nombre debe ser un texto válido."})
-            name = name.strip()
-            if not 2 <= len(name) <= 80:
-                return self.send_json(HTTPStatus.BAD_REQUEST, {"error": "El nombre debe tener entre 2 y 80 caracteres."})
+            name = payload.get("name", user["name"])
+            bio = payload.get("bio", user["bio"])
+            avatar = payload.get("avatar", user["avatar"])
+            avatar_data = payload.get("avatar_data")
+            if not isinstance(name, str) or not isinstance(bio, str) or not isinstance(avatar, str):
+                return self.send_json(HTTPStatus.BAD_REQUEST, {"error": "Revisa los campos del perfil."})
+            name, bio, avatar = name.strip(), bio.strip(), avatar.strip()
+            if not 2 <= len(name) <= 80 or len(bio) > 500:
+                return self.send_json(HTTPStatus.BAD_REQUEST, {"error": "El nombre debe tener entre 2 y 80 caracteres y la biografía hasta 500."})
+            if avatar_data is not None:
+                try:
+                    avatar = save_uploaded_image(avatar_data)
+                except ValueError as error:
+                    return self.send_json(HTTPStatus.BAD_REQUEST, {"error": str(error)})
+            elif avatar and not valid_image_reference(avatar):
+                return self.send_json(HTTPStatus.BAD_REQUEST, {"error": "La foto de perfil debe ser HTTPS o una imagen cargada en TravelSnap."})
             # El ID proviene exclusivamente de la sesión autenticada.
-            db.execute("UPDATE users SET name=? WHERE id=?", (name, user["id"]))
+            old_avatar = user["avatar"]
+            db.execute("UPDATE users SET name=?,bio=?,avatar=? WHERE id=?", (name, bio, avatar, user["id"]))
             db.commit()
+            if old_avatar != avatar:
+                delete_upload_if_unused(old_avatar)
             updated = db.execute("SELECT * FROM users WHERE id=?", (user["id"],)).fetchone()
             return self.send_json(HTTPStatus.OK, {"user": user_payload(updated)})
 
     def do_DELETE(self):
         path = urlparse(self.path).path
+        if not self.safe_write_origin():
+            return self.send_json(HTTPStatus.FORBIDDEN, {"error": "Origen de solicitud no permitido."})
         with connect_db() as db:
             user = self.require_user(db)
             if user is None:
@@ -510,9 +788,10 @@ class TravelSnapHandler(SimpleHTTPRequestHandler):
                 if kind == "comments":
                     cursor = db.execute("DELETE FROM comments WHERE id=?", (item_id,))
                 elif kind == "users":
-                    target = db.execute("SELECT role FROM users WHERE id=?", (item_id,)).fetchone()
+                    target = db.execute("SELECT role,avatar FROM users WHERE id=?", (item_id,)).fetchone()
                     if target and target["role"] == "admin":
                         return self.send_json(HTTPStatus.BAD_REQUEST, {"error": "No se puede eliminar a un administrador."})
+                    images = [row[0] for row in db.execute("SELECT image_url FROM posts WHERE user_id=?", (item_id,))]
                     # Los contadores de "me gusta" no se actualizan solos al borrar en cascada.
                     db.execute("UPDATE posts SET likes_count=MAX(0,likes_count-1) WHERE id IN (SELECT post_id FROM likes WHERE user_id=?)", (item_id,))
                     cursor = db.execute("DELETE FROM users WHERE id=?", (item_id,))
@@ -521,6 +800,9 @@ class TravelSnapHandler(SimpleHTTPRequestHandler):
                 if cursor.rowcount == 0:
                     return self.send_json(HTTPStatus.NOT_FOUND, {"error": "El elemento ya no existe."})
                 db.commit()
+                if kind == "users":
+                    for image in [target["avatar"], *images]:
+                        delete_upload_if_unused(image)
                 return self.send_json(HTTPStatus.OK, {"ok": True})
             if path.startswith("/api/posts/") and path.endswith("/likes"):
                 post_id = path[len("/api/posts/"):-len("/likes")].strip("/")
@@ -534,12 +816,14 @@ class TravelSnapHandler(SimpleHTTPRequestHandler):
                 return self.send_json(HTTPStatus.OK, {"liked": False, "likes": row["likes_count"]})
             if path.startswith("/api/posts/"):
                 post_id = path.removeprefix("/api/posts/").strip("/")
-                if db.execute("SELECT 1 FROM posts WHERE id=? AND (user_id=? OR ?='admin')", (post_id, user["id"], user["role"])).fetchone():
+                owned = db.execute("SELECT image_url FROM posts WHERE id=? AND (user_id=? OR ?='admin')", (post_id, user["id"], user["role"])).fetchone()
+                if owned:
                     db.execute("DELETE FROM notifications WHERE post_id=?", (post_id,))
                 cursor = db.execute("DELETE FROM posts WHERE id=? AND (user_id=? OR ?='admin')", (post_id, user["id"], user["role"]))
                 if cursor.rowcount == 0:
                     return self.send_json(HTTPStatus.NOT_FOUND, {"error": "No se encontró una publicación propia para eliminar."})
                 db.commit()
+                delete_upload_if_unused(owned["image_url"])
                 return self.send_json(HTTPStatus.OK, {"ok": True})
             if path.startswith("/api/follows/"):
                 handle = path.removeprefix("/api/follows/").strip("/")
@@ -551,14 +835,25 @@ class TravelSnapHandler(SimpleHTTPRequestHandler):
         return self.send_json(HTTPStatus.NOT_FOUND, {"error": "No se encontró el recurso."})
 
     def log_message(self, format, *args):
-        print(f"[{self.log_date_time_string()}] {self.address_string()} {format % args}")
+        logging.info("%s %s", self.address_string(), format % args)
+
+    def log_error(self, format, *args):
+        logging.error("%s %s", self.address_string(), format % args)
 
 
 if __name__ == "__main__":
+    if os.environ.get("TRAVELSNAP_ENV", "").lower() == "production":
+        if "TRAVELSNAP_ADMIN_EMAIL" not in os.environ or "TRAVELSNAP_ADMIN_PASSWORD" not in os.environ:
+            raise SystemExit("En producción define TRAVELSNAP_ADMIN_EMAIL y TRAVELSNAP_ADMIN_PASSWORD antes de iniciar.")
+        if ADMIN_EMAIL == "admin@travelsnap.demo" or ADMIN_PASSWORD == "Admin12345!" or len(ADMIN_PASSWORD) < 16:
+            raise SystemExit("Define una contraseña de administrador única de al menos 16 caracteres.")
+    if HOST == "127.0.0.1" and os.environ.get("TRAVELSNAP_ENV", "").lower() == "production":
+        raise SystemExit("En producción define TRAVELSNAP_HOST=0.0.0.0.")
+    configure_logging()
     init_db()
     server = ThreadingHTTPServer((HOST, PORT), TravelSnapHandler)
-    print(f"TravelSnap activo en http://localhost:{PORT}")
-    print(f"Base de datos SQLite: {DB_PATH}")
+    logging.info("TravelSnap activo en %s:%s", HOST, PORT)
+    logging.info("Base de datos SQLite: %s", DB_PATH)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

@@ -32,7 +32,7 @@ jobs:
 
       - name: Verificar sintaxis
         run: |
-          python -m py_compile backend/server.py backend/backup_database.py
+          python -m py_compile backend/server.py backend/backup_database.py backend/backup_scheduler.py
           node --check frontend/app.js
           node --check frontend/admin.js
 

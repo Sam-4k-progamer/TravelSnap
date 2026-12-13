@@ -1,26 +1,31 @@
-# Arquitectura de TravelSnap (prototipo local)
+# Arquitectura de TravelSnap (prototipo y despliegue preparado)
 
 ## Vista de despliegue
 
 ```mermaid
 flowchart TB
-  U[Visitante / viajero] -->|HTTP localhost:8000| N[Navegador]
-  N -->|HTML, CSS, JavaScript| S[Servidor Python estándar\nThreadingHTTPServer]
-  N -->|REST sencillo: JSON y cookie| H[TravelSnapHandler]
-  H -->|sqlite3, SQL parametrizado| DB[(SQLite local\ndata/travelsnap.sqlite3)]
-  N -->|HTTPS de recursos externos| IMG[Proveedor de fotos / Google Fonts]
+  U[Visitante / viajero] -->|HTTPS del proveedor| TLS[Proxy TLS del hosting]
+  TLS -->|HTTP privado del contenedor| H[Python ThreadingHTTPServer]
+  H -->|HTML/CSS/JS y API JSON| N[Navegador]
+  N -->|API JSON y cookie de sesión| H
+  H -->|sqlite3, SQL parametrizado| DB[(SQLite persistente\ndata/travelsnap.sqlite3)]
+  H -->|PNG/JPG/WebP locales| MEDIA[(Volumen data/uploads)]
+  H -->|Logs rotativos| LOG[(Volumen logs)]
+  B[Servicio de respaldo diario] --> BK[(Volumen backups)]
+  N -->|HTTPS recursos externos| IMG[Google Fonts / fotos URL]
   H --> AUTH[Autenticación, sesión y autorización]
   AUTH --> DB
 ```
 
-El navegador solicita las páginas estáticas y consume la API desde el mismo origen. Esto evita configurar CORS en la demostración. Python recibe solicitudes HTTP, valida los cuerpos, identifica la cuenta desde la cookie de sesión y ejecuta SQL parametrizado sobre SQLite. La base se crea al arrancar usando `backend/database.sql`. No existe un servicio de base remoto ni una capa de almacenamiento de fotos: `posts.image_url` conserva enlaces HTTPS.
+El navegador solicita las páginas estáticas y consume la API desde el mismo origen. En local, Python escucha en `127.0.0.1:8000`; en Compose espera un proxy TLS del proveedor. La base se inicializa desde `backend/database.sql`. `posts.image_url` conserva enlaces HTTPS o rutas `/media/` a fotos guardadas en volumen persistente.
 
 ## Responsabilidades y flujo
 
-1. **Presentación (`frontend/index.html`, `frontend/styles.css`, `frontend/app.js`):** portada, navegación, formularios, feed y modales. `app.js` llama la API con JSON y renderiza las respuestas.
+1. **Presentación (`frontend/index.html`, `frontend/styles.css`, `frontend/app.js`):** portada, navegación, feed con paginación, perfiles, detalle de publicaciones, formularios y panel administrativo.
 2. **API (`backend/server.py`):** servidor HTTP, rutas, validación, hashing de claves, emisión/validación de sesiones y controles de propiedad. La API no debe aceptar del navegador un `user_id` como autoridad: usa la sesión.
-3. **Persistencia (`backend/database.sql`, `data/travelsnap.sqlite3`):** cuentas, sesiones, publicaciones, comentarios, likes, seguimientos y notificaciones. `data/` es generado localmente y excluido por `.gitignore`.
-4. **Recursos externos:** fotografías de ejemplo y tipografías. Su disponibilidad depende de terceros; la aplicación no controla su retención ni disponibilidad.
+3. **Persistencia (`backend/database.sql`, `data/travelsnap.sqlite3`, `data/uploads/`):** cuentas, sesiones, perfiles, publicaciones, comentarios, likes, seguimientos, notificaciones y fotos subidas.
+4. **Operación Docker:** imagen no-root, volúmenes persistentes, healthcheck, logs rotativos y respaldos diarios con retención.
+5. **Recursos externos:** URLs de imágenes y Google Fonts; su disponibilidad depende de terceros.
 
 ## Solicitud de ejemplo: crear comentario
 
@@ -79,19 +84,21 @@ Todas las relaciones usan claves foráneas con eliminación en cascada donde cor
 
 Las notificaciones se insertan en la misma transacción que un follow, comentario o like nuevo. No se crean para interacciones propias ni para solicitudes duplicadas de like/seguimiento. `GET /api/notifications` y `PATCH /api/notifications/{id}` validan la sesión y el destinatario; la bandeja refresca su contador cada 15 segundos mientras permanece abierta la sesión web.
 
-La búsqueda `GET /api/posts?q=...` compara ciudad, país, título y descripción después de normalizar tildes y mayúsculas. Consulta todas las publicaciones y no reemplaza la paginación, que sigue pendiente.
+`GET /api/posts` acepta `limit`, `cursor` y `q`. Usa cursor sobre índice `(created_at,id)` y prioriza publicaciones de cuentas seguidas. La búsqueda compara ciudad, país, título y descripción normalizados. `GET /api/posts/{id}` devuelve detalle individual; `GET /api/users/{handle}` devuelve perfil público y publicaciones recientes.
+
+`POST /api/posts` acepta URL HTTPS o imagen PNG/JPG/WebP de hasta 5 MB. El servidor valida firma, asigna nombre aleatorio y guarda el archivo en `data/uploads/`, que en Compose queda en volumen persistente.
 
 ## Sesión y seguridad actual
 
-- El servidor genera un token criptográficamente aleatorio, persiste su SHA-256 y envía el token en cookie `HttpOnly`, `SameSite=Strict`, `Path=/` con vencimiento de 14 días.
+- El servidor genera un token criptográficamente aleatorio, persiste su SHA-256 y envía el token en cookie `HttpOnly`, `SameSite=Strict`, `Path=/` con vencimiento de 14 días. En producción añade `Secure`.
 - El hash de contraseñas usa PBKDF2-HMAC-SHA256, sal individual aleatoria de 16 bytes y 310.000 iteraciones.
-- Hay límite de cuerpo JSON (64 KiB), validaciones de campos, SQL parametrizado y cabeceras `nosniff` y `Referrer-Policy`.
+- Hay límite de cuerpo JSON, validaciones de campos, SQL parametrizado, cabecera CSP, Origin de escritura y límite temporal de intentos fallidos de login.
 - Las operaciones de escritura requieren sesión; el ID de autor se toma de ella. Borrar publicación requiere que su `user_id` coincida con el usuario autenticado.
-- Esta instancia es HTTP local, por eso no marca cookie `Secure`. En despliegue HTTPS se debe habilitarla, configurar un servidor frontal TLS, proteger secretos, limitar intentos y revisar CSRF/rate limiting. Este prototipo no es una configuración de producción.
+- La configuración Docker activa cookies `Secure` y requiere secretos administrativos propios. El rate limit es por proceso; para varias réplicas se debe aplicar un límite compartido en el proxy. El proveedor TLS y el dominio todavía deben configurarse.
 
 ## Límites y evolución recomendada
 
-SQLite es adecuada para la demostración local. Antes de múltiples instancias o volumen alto: definir migraciones, evaluar PostgreSQL, añadir paginación con cursor e índices según consultas y respaldos probados. Antes de fotos subidas: elegir almacenamiento compatible, cuotas, validación real de formato, límites de tamaño y URLs controladas. Añadir autenticación/autorización de roles únicamente con requisitos de administración y pruebas explícitas.
+SQLite y el volumen local sirven para una instancia académica. Antes de múltiples instancias, mover la base a un servicio administrado y fotos a almacenamiento de objetos. Las copias de Compose son locales al hosting; para recuperación ante pérdida del proveedor se necesita una copia externa.
 
 ## Arranque local
 

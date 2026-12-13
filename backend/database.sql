@@ -10,6 +10,7 @@ CREATE TABLE IF NOT EXISTS users (
     email TEXT NOT NULL COLLATE NOCASE UNIQUE,
     handle TEXT NOT NULL COLLATE NOCASE UNIQUE,
     avatar TEXT NOT NULL DEFAULT '',
+    bio TEXT NOT NULL DEFAULT '',
     password_salt BLOB,
     password_hash BLOB,
     role TEXT NOT NULL DEFAULT 'user',
@@ -36,6 +37,8 @@ CREATE TABLE IF NOT EXISTS posts (
     display_date TEXT NOT NULL DEFAULT 'ahora'
 );
 CREATE INDEX IF NOT EXISTS posts_created ON posts(created_at DESC);
+CREATE INDEX IF NOT EXISTS posts_feed_cursor ON posts(created_at DESC,id DESC);
+CREATE INDEX IF NOT EXISTS posts_by_user_cursor ON posts(user_id,created_at DESC,id DESC);
 
 CREATE TABLE IF NOT EXISTS likes (
     user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -51,6 +54,7 @@ CREATE TABLE IF NOT EXISTS follows (
     PRIMARY KEY (follower_id, followed_id),
     CHECK (follower_id <> followed_id)
 );
+CREATE INDEX IF NOT EXISTS follows_by_follower ON follows(follower_id,followed_id);
 
 CREATE TABLE IF NOT EXISTS comments (
     id TEXT PRIMARY KEY,
@@ -60,6 +64,7 @@ CREATE TABLE IF NOT EXISTS comments (
     request_key TEXT,
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+CREATE INDEX IF NOT EXISTS comments_by_post ON comments(post_id,created_at,id);
 
 CREATE TABLE IF NOT EXISTS notifications (
     id TEXT PRIMARY KEY,
