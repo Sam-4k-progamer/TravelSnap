@@ -22,7 +22,9 @@ Somos **Samuel Arias, Santiago Mejía, Juan Sebastián Molina y Andrés Velásqu
 - En la HU06 implementamos una vista previa para la URL HTTPS: mostramos si la imagen carga, avisamos cuando falla y permitimos revisar la publicación antes de confirmarla.
 - En **Mi perfil** se pueden editar nombre visible, biografía y foto. Los perfiles públicos muestran esos datos y las publicaciones recientes.
 - El perfil ahora presenta el total de publicaciones, seguidores y cuentas seguidas. Cada persona puede editar una descripción de hasta 500 caracteres, que también aparece en su perfil público.
-- **Compartir** copia el enlace o envía una publicación dentro de TravelSnap a cuentas seguidas; quien la recibe puede abrirla desde sus notificaciones.
+- **Compartir** copia el enlace o envía una publicación dentro de TravelSnap a cuentas seguidas; el envío queda visible en la conversación de **Chats** y también en notificaciones.
+- La sección **Chats** permite conversar en privado con cuentas de la comunidad, consultar mensajes recibidos y abrir desde el chat las publicaciones que nos comparten.
+- Los nombres de **Viajeros para seguir** abren el perfil público de cada persona.
 - Desde **Buscar** se puede explorar por tendencias de destinos, usuarios, fotos y videos. Los videos aparecen como una categoría informativa porque aún no se pueden publicar en TravelSnap.
 - En la HU15 se pueden buscar por ciudad, país, título o descripción desde la API, sin distinguir mayúsculas ni tildes. También hay opción para limpiar la búsqueda y un mensaje cuando no hay resultados.
 - La HU20 agrega una bandeja interna para avisos de seguidores, likes y comentarios en publicaciones propias. El contador se actualiza periódicamente mientras la sesión está activa; no envía correos ni notificaciones push del navegador.
@@ -69,6 +71,9 @@ Las sesiones usan una cookie `HttpOnly` y `SameSite=Strict`, `Secure` al activar
 | `GET /api/users/{handle}` | Consultar el perfil público y sus publicaciones recientes. |
 | `POST /api/posts` | Crear una publicación con URL HTTPS o imagen cargada. |
 | `POST /api/posts/{id}/shares` | Compartir una publicación con cuentas seguidas; genera notificaciones internas. |
+| `GET /api/chats` | Consultar conversaciones de la comunidad y sus mensajes sin leer. |
+| `GET /api/chats/{handle}/messages` | Consultar una conversación privada y marcar sus mensajes recibidos como leídos. |
+| `POST /api/chats/{handle}/messages` | Enviar texto o una publicación a una cuenta de la comunidad. |
 | `PATCH /api/posts/{id}` | Editar foto URL, título, descripción, ciudad y país de una publicación propia. |
 | `DELETE /api/posts/{id}` | Eliminar una publicación propia. |
 | `POST` / `DELETE /api/posts/{id}/likes` | Añadir o quitar el like de la sesión. |

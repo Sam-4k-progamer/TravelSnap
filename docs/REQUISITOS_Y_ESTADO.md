@@ -36,6 +36,7 @@ Los roles se persisten en `users.role`. La API verifica tanto la sesión como la
 - **RF-U08:** Buscar publicaciones cargadas por ciudad o país.
 - **RF-U09:** Compartir una publicación copiando su enlace o enviarla en TravelSnap a una o más cuentas seguidas; quien la recibe obtiene una notificación interna.
 - **RF-U10:** Buscar tendencias de destinos, usuarios y fotos desde un buscador general. La categoría de videos informa que todavía no hay contenido de video.
+- **RF-U11:** Abrir perfiles desde las sugerencias de viajeros y conversar en privado con cuentas de la comunidad; los envíos de publicaciones deben quedar visibles en la conversación.
 
 ### Requisitos funcionales ampliados
 
@@ -84,6 +85,7 @@ Los roles se persisten en `users.role`. La API verifica tanto la sesión como la
 | HU18 | Como visitante/usuario, quiero una interfaz adaptable para usar el sitio en móvil y escritorio. | Navegación y formularios utilizables en tamaños comunes y navegadores seleccionados. | Parcial; falta matriz de pruebas |
 | HU19 | Como viajero, quiero compartir una publicación con las cuentas que sigo o copiar el enlace. | El envío solo acepta cuentas seguidas y genera una notificación que abre la publicación; si no sigue a nadie, solo se ofrece copiar el enlace. | Hecha |
 | HU21 | Como viajero, quiero buscar tendencias, usuarios, fotos y videos desde un solo lugar. | Las tendencias abren fotos del destino, los usuarios permiten abrir sus perfiles, las fotos muestran publicaciones y videos informan que aún no hay contenido audiovisual. | Hecha para categorías disponibles; falta desarrollar publicaciones de video |
+| HU22 | Como viajero, quiero abrir perfiles sugeridos y conversar en privado con otros viajeros para comunicarme y volver a encontrar publicaciones que me compartieron. | Los nombres sugeridos abren el perfil; los chats se limitan a cuentas relacionadas por seguimiento; textos y publicaciones aparecen en la conversación y solo sus participantes pueden consultarlos. | Implementada en esta actualización |
 
 ## 5. Priorización por valor y esfuerzo
 

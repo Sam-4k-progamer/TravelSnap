@@ -21,9 +21,9 @@ El navegador solicita las páginas estáticas y consume la API desde el mismo or
 
 ## Responsabilidades y flujo
 
-1. **Presentación (`frontend/index.html`, `frontend/styles.css`, `frontend/app.js`):** portada, navegación, feed con paginación, perfiles, detalle de publicaciones, formularios y panel administrativo.
+1. **Presentación (`frontend/index.html`, `frontend/styles.css`, `frontend/app.js`):** portada, navegación, feed con paginación, perfiles, detalle de publicaciones, chats privados, formularios y panel administrativo.
 2. **API (`backend/server.py`):** servidor HTTP, rutas, validación, hashing de claves, emisión/validación de sesiones y controles de propiedad. La API no debe aceptar del navegador un `user_id` como autoridad: usa la sesión.
-3. **Persistencia (`backend/database.sql`, `data/travelsnap.sqlite3`, `data/uploads/`):** cuentas, sesiones, perfiles, publicaciones, comentarios, likes, seguimientos, notificaciones, publicaciones compartidas y fotos subidas.
+3. **Persistencia (`backend/database.sql`, `data/travelsnap.sqlite3`, `data/uploads/`):** cuentas, sesiones, perfiles, publicaciones, comentarios, likes, seguimientos, notificaciones, publicaciones compartidas, mensajes privados y fotos subidas.
 4. **Operación Docker:** imagen no-root, volúmenes persistentes, healthcheck, logs rotativos y respaldos diarios con retención.
 5. **Recursos externos:** URLs de imágenes y Google Fonts; su disponibilidad depende de terceros.
 
@@ -80,10 +80,11 @@ sequenceDiagram
 | `follows` | Relación seguidor/seguido | PK compuesta; CHECK prohíbe auto-seguimiento. |
 | `notifications` | Avisos sociales para una cuenta | Destinatario y actor FK; tipo limitado a follow/comment/like; post opcional; fecha de lectura; índice por destinatario y fecha. |
 | `post_shares` | Publicaciones enviadas a cuentas seguidas | FK de publicación, remitente y destinatario; lectura y fecha; los avisos se combinan con la bandeja normal. |
+| `messages` | Mensajes privados y publicaciones enviadas en un chat | Remitente y destinatario FK; texto opcional de 1–1000 caracteres o publicación; solo cuentas conectadas por seguimiento o con conversación previa pueden consultar y escribir. |
 
 Todas las relaciones usan claves foráneas con eliminación en cascada donde corresponde. `connect_db()` activa `PRAGMA foreign_keys=ON` por conexión. Los contadores de likes se mantienen al insertar o borrar la relación.
 
-Las notificaciones se insertan en la misma transacción que un follow, comentario o like nuevo. Los envíos se guardan en `post_shares` y aparecen también en la bandeja; solo se pueden dirigir a cuentas que el usuario sigue. `GET /api/notifications` y `PATCH /api/notifications/{id}` validan la sesión y el destinatario; la bandeja refresca su contador cada 15 segundos mientras permanece abierta la sesión web.
+Las notificaciones se insertan en la misma transacción que un follow, comentario o like nuevo. Los envíos se guardan en `post_shares`, en `messages` y aparecen también en la bandeja; solo se pueden dirigir a cuentas que el usuario sigue. `GET /api/chats` y las rutas `/api/chats/{handle}/messages` validan la sesión y la relación entre cuentas; la interfaz actualiza la conversación abierta periódicamente. `GET /api/notifications` y `PATCH /api/notifications/{id}` validan la sesión y el destinatario; la bandeja refresca su contador cada 15 segundos mientras permanece abierta la sesión web.
 
 `GET /api/posts` acepta `limit`, `cursor` y `q`. Usa cursor sobre índice `(created_at,id)` y prioriza publicaciones de cuentas seguidas. `GET /api/discover` ofrece categorías para tendencias de destinos, usuarios y fotos; la categoría videos informa que aún no hay publicaciones audiovisuales. `GET /api/posts/{id}` devuelve detalle individual; `GET /api/users/{handle}` devuelve perfil público y publicaciones recientes.
 
