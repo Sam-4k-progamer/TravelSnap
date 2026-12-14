@@ -34,6 +34,8 @@ Los roles se persisten en `users.role`. La API verifica tanto la sesión como la
 - **RF-U06:** Dar y quitar un like por cuenta y publicación; mantener el contador coherente.
 - **RF-U07:** Seguir/dejar de seguir a otra cuenta, sin duplicados ni auto-seguimiento.
 - **RF-U08:** Buscar publicaciones cargadas por ciudad o país.
+- **RF-U09:** Compartir una publicación copiando su enlace o enviarla en TravelSnap a una o más cuentas seguidas; quien la recibe obtiene una notificación interna.
+- **RF-U10:** Buscar tendencias de destinos, usuarios y fotos desde un buscador general. La categoría de videos informa que todavía no hay contenido de video.
 
 ### Requisitos funcionales ampliados
 
@@ -45,6 +47,8 @@ Los roles se persisten en `users.role`. La API verifica tanto la sesión como la
 - **RF-P06:** Hecho: consultar perfiles públicos y sus publicaciones recientes.
 - **RF-P07:** Recuperación de contraseña y verificación de correo.
 - **RF-P08:** Hecho: hay rol, panel y controles de autorización para moderación.
+- **RF-P09:** Hecho: el buscador general permite consultar destinos populares, perfiles y publicaciones fotográficas; los resultados de perfil abren la vista pública.
+- **RF-P10:** Hecho: el envío interno valida que cada destinatario sea una cuenta seguida y registra el aviso en la bandeja propia.
 
 ## 3. Requisitos no funcionales
 
@@ -78,6 +82,8 @@ Los roles se persisten en `users.role`. La API verifica tanto la sesión como la
 | HU16 | Como viajero, quiero abrir una publicación individual para consultar su conversación. | Vista de detalle con enlace, autor, destino, imagen, likes y comentarios. | Hecha |
 | HU17 | Como viajero, quiero priorizar a quienes sigo en el feed. | Cuentas seguidas primero; resto como alternativa con cursor estable. | Hecha |
 | HU18 | Como visitante/usuario, quiero una interfaz adaptable para usar el sitio en móvil y escritorio. | Navegación y formularios utilizables en tamaños comunes y navegadores seleccionados. | Parcial; falta matriz de pruebas |
+| HU19 | Como viajero, quiero compartir una publicación con las cuentas que sigo o copiar el enlace. | El envío solo acepta cuentas seguidas y genera una notificación que abre la publicación; si no sigue a nadie, solo se ofrece copiar el enlace. | Hecha |
+| HU21 | Como viajero, quiero buscar tendencias, usuarios, fotos y videos desde un solo lugar. | Las tendencias abren fotos del destino, los usuarios permiten abrir sus perfiles, las fotos muestran publicaciones y videos informan que aún no hay contenido audiovisual. | Hecha para categorías disponibles; falta desarrollar publicaciones de video |
 
 ## 5. Priorización por valor y esfuerzo
 

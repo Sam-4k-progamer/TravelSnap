@@ -31,6 +31,9 @@ erDiagram
     USERS ||--o{ NOTIFICATIONS : recibe
     USERS ||--o{ NOTIFICATIONS : genera
     POSTS o|--o{ NOTIFICATIONS : referencia
+    USERS ||--o{ POST_SHARES : envia
+    USERS ||--o{ POST_SHARES : recibe
+    POSTS ||--o{ POST_SHARES : comparte
 
     USERS {
         TEXT id PK
@@ -86,6 +89,14 @@ erDiagram
         TEXT created_at
         TEXT read_at
     }
+    POST_SHARES {
+        TEXT id PK
+        TEXT post_id FK
+        TEXT sender_id FK
+        TEXT recipient_id FK
+        TEXT created_at
+        TEXT read_at
+    }
 ```
 
 ## 3. Casos de uso principales
@@ -99,6 +110,8 @@ flowchart LR
     Portada[Ver destinos y carrusel]
     Feed[Consultar publicaciones]
     Perfil[Ver perfil propio]
+    Buscar[Buscar tendencias, fotos y viajeros]
+    Compartir[Compartir publicación con seguidos]
     Publicar[Crear publicación]
     Like[Dar o quitar like]
     Seguir[Seguir o dejar de seguir]
@@ -111,6 +124,8 @@ flowchart LR
     Visitante --> Portada
     Usuario --> Feed
     Usuario --> Perfil
+    Usuario --> Buscar
+    Usuario --> Compartir
     Usuario --> Publicar
     Usuario --> Like
     Usuario --> Seguir
