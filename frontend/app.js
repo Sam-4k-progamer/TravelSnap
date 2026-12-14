@@ -80,6 +80,10 @@ let loadingMore = false;
 let discoveryType = 'trends';
 let discoveryQuery = '';
 let discoveryResults = [];
+let chatThreads = [];
+let chatMessages = [];
+let selectedChatHandle = null;
+let chatPollTimer;
 
 async function api(path, { method = 'GET', body } = {}) {
   const options = { method, credentials: 'same-origin', headers: {} };
@@ -212,6 +216,39 @@ function profileCard(profile, editable) {
   </section>`;
 }
 
+function chatThreadListHtml() {
+  if (!chatThreads.length) return '<p class="chat-list-empty">Sigue a un viajero para iniciar una conversación privada.</p>';
+  return chatThreads.map(thread => `<button type="button" class="chat-thread ${selectedChatHandle === thread.handle ? 'active' : ''}" data-open-chat="${esc(thread.handle)}">${avatar(thread.avatar, thread.name)}<span class="chat-thread-copy"><strong>${esc(thread.name)}</strong><small>${esc(thread.last_message || `@${thread.handle}`)}</small></span>${thread.unread_count ? `<span class="chat-unread">${thread.unread_count > 99 ? '99+' : thread.unread_count}</span>` : ''}</button>`).join('');
+}
+
+function chatMessagesHtml() {
+  if (!chatMessages.length) return '<div class="chat-empty">Aún no hay mensajes. ¡Saluda a tu viajero!</div>';
+  return chatMessages.map(message => `<article class="chat-message ${message.sent_by_me ? 'sent' : 'received'}"><div class="chat-bubble">${message.body ? `<p>${esc(message.body)}</p>` : ''}${message.post_id ? `<button type="button" class="chat-shared-post" data-open-post="${esc(message.post_id)}">${message.post_image ? `<img src="${esc(message.post_image)}" alt="">` : ''}<span><strong>${esc(message.post_title || 'Publicación compartida')}</strong><small>Abrir publicación</small></span></button>` : ''}<small class="chat-message-meta">${esc(message.created_at)}</small></div></article>`).join('');
+}
+
+function chatConversationHtml(thread) {
+  if (!thread) return '<div class="chat-empty chat-prompt">Elige una conversación para empezar a chatear.</div>';
+  return `<header class="chat-header">${avatar(thread.avatar, thread.name)}<div><strong>${esc(thread.name)}</strong><button type="button" class="chat-profile-link" data-open-profile="${esc(thread.handle)}">@${esc(thread.handle)} · Ver perfil</button></div></header><div class="chat-messages" id="chatMessages" aria-live="polite">${chatMessagesHtml()}</div><form id="chatForm" data-handle="${esc(thread.handle)}"><textarea name="body" rows="2" maxlength="1000" placeholder="Escribe un mensaje privado…" required></textarea><button class="btn" type="submit">Enviar</button></form>`;
+}
+
+function chatsHtml() {
+  const thread = chatThreads.find(item => item.handle === selectedChatHandle);
+  return `<div class="app-shell chats-shell"><main class="app-main"><section><div class="feed-title"><div><span class="eyebrow">Conversaciones privadas</span><h1>Chats</h1><p>Tus mensajes y publicaciones que te han compartido.</p></div></div><div class="chat-layout"><aside class="chat-list" id="chatList">${chatThreadListHtml()}</aside><section class="chat-conversation" id="chatConversation">${chatConversationHtml(thread)}</section></div></section></main></div>`;
+}
+
+async function refreshCurrentChat() {
+  if (activeTab !== 'chats' || !selectedChatHandle) return;
+  try {
+    const [threads, conversation] = await Promise.all([api('/api/chats'), api(`/api/chats/${encodeURIComponent(selectedChatHandle)}/messages`)]);
+    chatThreads = threads.threads;
+    chatMessages = conversation.messages;
+    const list = document.querySelector('#chatList');
+    const content = document.querySelector('#chatMessages');
+    if (list) list.innerHTML = chatThreadListHtml();
+    if (content) { content.innerHTML = chatMessagesHtml(); content.scrollTop = content.scrollHeight; }
+  } catch { /* La conversación se volverá a consultar al navegar o enviar un mensaje. */ }
+}
+
 function discoveryResultsHtml() {
   if (discoveryType === 'videos') return `<div class="empty-state"><div class="serif">Todavía no hay videos</div><p>${esc(discoveryResults.message || 'TravelSnap por ahora comparte fotografías.')}</p></div>`;
   if (!discoveryResults.length) return `<div class="empty-state"><div class="serif">No encontramos resultados</div><p>Prueba con otro nombre, lugar o palabra.</p></div>`;
@@ -230,11 +267,12 @@ function renderApp() {
   const isProfile = activeTab === 'profile';
   const isPublicProfile = activeTab === 'public-profile';
   const profile = isPublicProfile ? selectedProfile : user;
+  const unreadChatCount = chatThreads.reduce((total, thread) => total + Number(thread.unread_count || 0), 0);
   const searchBox = isProfile || isPublicProfile ? '' : `<div class="feed-search"><label for="feedSearch">Buscar publicaciones</label><div class="search-controls"><input id="feedSearch" type="search" autocomplete="off" placeholder="Ej. Bogotá, Colombia o Italia" maxlength="80" value="${esc(searchTerm)}"><button type="button" id="clearSearch" class="btn btn-outline" data-clear-search ${searchTerm ? '' : 'disabled'}>Limpiar</button></div><p id="searchStatus" role="status" aria-live="polite">${searchTerm.trim() ? `${visiblePosts.length} publicaciones encontradas` : ''}</p></div>`;
-  app.innerHTML = `<header class="app-nav"><div class="app-nav-inner"><a class="brand" href="#"><span class="brand-mark">✳</span>travel<span style="font-weight:400">snap</span></a><nav class="app-nav-links"><button data-tab="feed" class="${activeTab === 'feed' ? 'active' : ''}">Inicio</button><button data-tab="discover" class="${activeTab === 'discover' ? 'active' : ''}">Buscar</button><button data-tab="profile" class="${isProfile ? 'active' : ''}">Mi perfil</button>${user.role === 'admin' ? `<button data-tab="admin" class="${activeTab === 'admin' ? 'active' : ''}">Admin</button>` : ''}</nav>${notificationControl()}<div class="app-user">${avatar(user.avatar, user.name)}<div><div class="user-name">${esc(user.name)}</div><div class="quiet">${user.role === 'admin' ? 'Administrador' : 'Viajero/a'}</div></div><button class="btn btn-outline" style="padding:9px 13px;font-size:11px;margin-left:8px" data-logout>Salir</button></div></div></header>
-  ${activeTab === 'admin' ? adminHtml() : activeTab === 'discover' ? discoveryHtml() : `  <div class="app-shell"><main class="app-main"><section><div class="feed-title"><div><span class="eyebrow">${isProfile || isPublicProfile ? 'Tu espacio viajero' : 'Tu dosis de inspiración'}</span><h1>${isProfile ? 'Mi perfil' : isPublicProfile ? 'Perfil de viajero' : 'Explora el mundo'}</h1><p>${isProfile ? 'Tus publicaciones, comunidad y presentación.' : isPublicProfile ? 'Publicaciones y perfil público.' : 'Historias frescas de viajeros como tú.'}</p></div><button class="btn" data-compose>＋ Publicar</button></div>${isProfile || isPublicProfile ? profileCard(profile, isProfile) : searchBox}<div id="postList">${postsHtml(visiblePosts)}</div><button class="btn btn-outline load-more" id="loadMorePosts" type="button" ${nextCursor ? '' : 'hidden'}>Cargar más historias</button></section>
+  app.innerHTML = `<header class="app-nav"><div class="app-nav-inner"><a class="brand" href="#"><span class="brand-mark">✳</span>travel<span style="font-weight:400">snap</span></a><nav class="app-nav-links"><button data-tab="feed" class="${activeTab === 'feed' ? 'active' : ''}">Inicio</button><button data-tab="discover" class="${activeTab === 'discover' ? 'active' : ''}">Buscar</button><button data-tab="chats" class="${activeTab === 'chats' ? 'active' : ''}">Chats${unreadChatCount ? ` (${unreadChatCount})` : ''}</button><button data-tab="profile" class="${isProfile ? 'active' : ''}">Mi perfil</button>${user.role === 'admin' ? `<button data-tab="admin" class="${activeTab === 'admin' ? 'active' : ''}">Admin</button>` : ''}</nav>${notificationControl()}<div class="app-user">${avatar(user.avatar, user.name)}<div><div class="user-name">${esc(user.name)}</div><div class="quiet">${user.role === 'admin' ? 'Administrador' : 'Viajero/a'}</div></div><button class="btn btn-outline" style="padding:9px 13px;font-size:11px;margin-left:8px" data-logout>Salir</button></div></div></header>
+  ${activeTab === 'admin' ? adminHtml() : activeTab === 'discover' ? discoveryHtml() : activeTab === 'chats' ? chatsHtml() : `  <div class="app-shell"><main class="app-main"><section><div class="feed-title"><div><span class="eyebrow">${isProfile || isPublicProfile ? 'Tu espacio viajero' : 'Tu dosis de inspiración'}</span><h1>${isProfile ? 'Mi perfil' : isPublicProfile ? 'Perfil de viajero' : 'Explora el mundo'}</h1><p>${isProfile ? 'Tus publicaciones, comunidad y presentación.' : isPublicProfile ? 'Publicaciones y perfil público.' : 'Historias frescas de viajeros como tú.'}</p></div><button class="btn" data-compose>＋ Publicar</button></div>${isProfile || isPublicProfile ? profileCard(profile, isProfile) : searchBox}<div id="postList">${postsHtml(visiblePosts)}</div><button class="btn btn-outline load-more" id="loadMorePosts" type="button" ${nextCursor ? '' : 'hidden'}>Cargar más historias</button></section>
   <aside class="sidebar"><div class="sidebar-card"><div class="side-label">Tu perfil viajero</div><h3>¡Qué bueno verte, ${esc(user.name.split(' ')[0])}!</h3><div class="sidebar-profile">${avatar(null, user.name)}<div><div class="user-name">${esc(user.name)}</div><div class="quiet">Una historia en cada destino.</div></div></div><button class="btn btn-outline" style="width:100%;font-size:11px;padding:9px" data-tab="profile">Ver mi perfil</button></div>
-  <div class="sidebar-card"><div class="side-label">Comunidad</div><h3>Viajeros para seguir</h3>${suggestions.map(person => `<div class="sidebar-profile">${avatar(person.avatar, person.name)}<div><div class="user-name">${esc(person.name)}</div><div class="quiet">@${esc(person.handle)}</div></div><button class="btn btn-outline follow" data-follow="${esc(person.handle)}">${person.followed ? 'Siguiendo' : 'Seguir'}</button></div>`).join('')}</div><div class="sidebar-card side-note"><div class="side-label">Una nota de viaje</div><p>“No todos los que vagan están perdidos.”<br><strong>— J. R. R. Tolkien</strong></p></div></aside></main></div>`}`;
+  <div class="sidebar-card"><div class="side-label">Comunidad</div><h3>Viajeros para seguir</h3>${suggestions.map(person => `<div class="sidebar-profile">${avatar(person.avatar, person.name)}<div><button class="user-name profile-name-link" type="button" data-open-profile="${esc(person.handle)}">${esc(person.name)}</button><div class="quiet">@${esc(person.handle)}</div></div><button class="btn btn-outline follow" data-follow="${esc(person.handle)}">${person.followed ? 'Siguiendo' : 'Seguir'}</button></div>`).join('')}</div><div class="sidebar-card side-note"><div class="side-label">Una nota de viaje</div><p>“No todos los que vagan están perdidos.”<br><strong>— J. R. R. Tolkien</strong></p></div></aside></main></div>`}`;
 }
 
 function openEditProfile() {
@@ -257,8 +295,12 @@ async function loadAppData() {
     : activeTab === 'discover'
       ? api(`/api/discover?${new URLSearchParams({ type: discoveryType, q: discoveryQuery })}`)
       : api(`/api/posts${params.size ? `?${params}` : ''}`);
-  const [postData, suggestionData, notificationData, userData] = await Promise.all([postsRequest, api('/api/suggestions'), api('/api/notifications'), api('/api/me')]);
+  const [postData, suggestionData, notificationData, userData, chatsData] = await Promise.all([postsRequest, api('/api/suggestions'), api('/api/notifications'), api('/api/me'), activeTab === 'chats' ? api('/api/chats') : Promise.resolve({ threads: [] })]);
   user = userData.user;
+  chatThreads = chatsData.threads;
+  chatMessages = activeTab === 'chats' && selectedChatHandle
+    ? (await api(`/api/chats/${encodeURIComponent(selectedChatHandle)}/messages`)).messages
+    : [];
   if (activeTab === 'public-profile') {
     selectedProfile = postData.profile;
     posts = postData.posts;
@@ -277,7 +319,9 @@ async function loadAppData() {
   unreadNotificationCount = notificationData.unread_count;
   clearInterval(notificationTimer);
   notificationTimer = setInterval(refreshNotifications, 15000);
+  clearInterval(chatPollTimer);
   renderApp();
+  if (activeTab === 'chats' && selectedChatHandle) chatPollTimer = setInterval(refreshCurrentChat, 5000);
 }
 
 async function loadMorePosts() {
@@ -650,8 +694,15 @@ document.addEventListener('click', async event => {
   }
   const tab = event.target.closest('[data-tab]');
   if (tab) { selectedProfile = null; activeTab = tab.dataset.tab; try { await loadAppData(); } catch (error) { notify(error.message); } return; }
+  const chatButton = event.target.closest('[data-open-chat]');
+  if (chatButton) {
+    selectedChatHandle = chatButton.dataset.openChat;
+    activeTab = 'chats';
+    try { await loadAppData(); } catch (error) { notify(error.message); }
+    return;
+  }
   if (event.target.closest('[data-logout]')) {
-    try { await api('/api/logout', { method: 'POST', body: {} }); user = null; activeTab = 'feed'; adminData = null; posts = []; suggestions = []; notifications = []; unreadNotificationCount = 0; clearInterval(notificationTimer); renderLanding(); notify('Sesión cerrada. ¡Hasta el próximo viaje!'); }
+    try { await api('/api/logout', { method: 'POST', body: {} }); user = null; activeTab = 'feed'; adminData = null; posts = []; suggestions = []; notifications = []; chatThreads = []; chatMessages = []; selectedChatHandle = null; unreadNotificationCount = 0; clearInterval(notificationTimer); clearInterval(chatPollTimer); renderLanding(); notify('Sesión cerrada. ¡Hasta el próximo viaje!'); }
     catch (error) { notify(error.message); }
     return;
   }
@@ -775,6 +826,21 @@ document.addEventListener('change', event => {
 });
 
 document.addEventListener('submit', async event => {
+  if (event.target.id === 'chatForm') {
+    event.preventDefault();
+    const form = event.target;
+    const textarea = form.elements.body;
+    const body = textarea.value.trim();
+    if (!body) return;
+    const button = form.querySelector('button[type="submit"]');
+    button.disabled = true;
+    try {
+      await api(`/api/chats/${encodeURIComponent(form.dataset.handle)}/messages`, { method: 'POST', body: { body } });
+      await loadAppData();
+      document.querySelector('#chatMessages')?.scrollTo({ top: document.querySelector('#chatMessages').scrollHeight, behavior: 'smooth' });
+    } catch (error) { notify(error.message); button.disabled = false; }
+    return;
+  }
   if (event.target.id === 'shareForm') {
     event.preventDefault();
     const form = event.target;
@@ -786,7 +852,7 @@ document.addEventListener('submit', async event => {
       const result = await api(`/api/posts/${encodeURIComponent(form.dataset.post)}/shares`, { method: 'POST', body: { recipient_ids: recipients } });
       document.querySelector('#modalBackdrop')?.remove();
       await refreshNotifications();
-      notify(`Publicación compartida con ${result.shared_count} ${result.shared_count === 1 ? 'viajero' : 'viajeros'}.`);
+      notify(`Publicación compartida con ${result.shared_count} ${result.shared_count === 1 ? 'viajero' : 'viajeros'}. La encontrarás en Chats.`);
     } catch (error) { notify(error.message); button.disabled = false; }
     return;
   }

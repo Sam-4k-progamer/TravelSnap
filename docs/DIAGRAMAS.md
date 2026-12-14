@@ -34,6 +34,9 @@ erDiagram
     USERS ||--o{ POST_SHARES : envia
     USERS ||--o{ POST_SHARES : recibe
     POSTS ||--o{ POST_SHARES : comparte
+    USERS ||--o{ MESSAGES : envia
+    USERS ||--o{ MESSAGES : recibe
+    POSTS o|--o{ MESSAGES : adjunta
 
     USERS {
         TEXT id PK
@@ -94,6 +97,15 @@ erDiagram
         TEXT post_id FK
         TEXT sender_id FK
         TEXT recipient_id FK
+        TEXT created_at
+        TEXT read_at
+    }
+    MESSAGES {
+        TEXT id PK
+        TEXT sender_id FK
+        TEXT recipient_id FK
+        TEXT body
+        TEXT post_id FK
         TEXT created_at
         TEXT read_at
     }

@@ -89,6 +89,22 @@ CREATE TABLE IF NOT EXISTS post_shares (
 CREATE INDEX IF NOT EXISTS post_shares_recipient_created
     ON post_shares(recipient_id, created_at DESC, id DESC);
 
+CREATE TABLE IF NOT EXISTS messages (
+    id TEXT PRIMARY KEY,
+    sender_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    recipient_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    body TEXT CHECK (body IS NULL OR length(body) BETWEEN 1 AND 1000),
+    post_id TEXT REFERENCES posts(id) ON DELETE CASCADE,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    read_at TEXT,
+    CHECK (sender_id <> recipient_id),
+    CHECK (body IS NOT NULL OR post_id IS NOT NULL)
+);
+CREATE INDEX IF NOT EXISTS messages_conversation_created
+    ON messages(sender_id, recipient_id, created_at, id);
+CREATE INDEX IF NOT EXISTS messages_recipient_unread
+    ON messages(recipient_id, read_at, created_at DESC);
+
 -- Evita que los datos de demostración eliminados reaparezcan al reiniciar.
 CREATE TABLE IF NOT EXISTS deleted_records (id TEXT PRIMARY KEY);
 CREATE TRIGGER IF NOT EXISTS remember_deleted_users AFTER DELETE ON users
