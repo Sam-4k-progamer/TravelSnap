@@ -131,7 +131,7 @@ Escala: prioridad **P0** bloquea seguridad o uso básico; **P1** aporta el núcl
 | 29 | Hecho básico | POST/DELETE y control de duplicados/autoseguimiento. |
 | 30 | Hecho para rutas actuales | Validaciones, sesión, permisos de propiedad/rol, rechazo de Origin externo y rate limit de fallos de login. |
 | 31 | Hecho para almacenamiento local persistente | Acepta PNG/JPG/WebP hasta 5 MB, verifica tipo y firma, asigna nombre aleatorio y guarda en `data/uploads/`. Un servicio de objetos externo queda por elegir para producción. |
-| 32 | Hecho | PATCH actualiza nombre, biografía y avatar; valida sesión y datos en servidor. |
+| 32 | Hecho | PATCH actualiza nombre, biografía y avatar; el perfil propio y el público muestran publicaciones, seguidores y seguidos con contadores calculados desde SQLite. Valida sesión y datos en servidor. |
 | 33 | Hecho | GET `/api/posts/{id}` y detalle enlazable muestran publicación y comentarios. |
 | 34 | Hecho | El feed coloca primero contenido de cuentas seguidas y después el resto. |
 | 35 | Hecho | API busca en ciudad, país, título y descripción de todas las publicaciones; ignora tildes y mayúsculas. |

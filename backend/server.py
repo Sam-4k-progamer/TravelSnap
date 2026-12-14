@@ -102,8 +102,15 @@ def ensure_admin(db: sqlite3.Connection) -> None:
                (secrets.token_hex(16), "Administrador", ADMIN_EMAIL, handle, salt, password_hash))
 
 
-def user_payload(row: sqlite3.Row) -> dict:
-    return {"id": row["id"], "name": row["name"], "email": row["email"], "handle": row["handle"], "avatar": row["avatar"], "bio": row["bio"], "role": row["role"]}
+def user_payload(db: sqlite3.Connection, row: sqlite3.Row) -> dict:
+    user_id = row["id"]
+    return {
+        "id": user_id, "name": row["name"], "email": row["email"], "handle": row["handle"],
+        "avatar": row["avatar"], "bio": row["bio"], "role": row["role"],
+        "post_count": db.execute("SELECT COUNT(*) FROM posts WHERE user_id=?", (user_id,)).fetchone()[0],
+        "followers_count": db.execute("SELECT COUNT(*) FROM follows WHERE followed_id=?", (user_id,)).fetchone()[0],
+        "following_count": db.execute("SELECT COUNT(*) FROM follows WHERE follower_id=?", (user_id,)).fetchone()[0],
+    }
 
 
 def save_uploaded_image(value: object) -> str:
@@ -386,7 +393,7 @@ class TravelSnapHandler(SimpleHTTPRequestHandler):
                 user = self.current_user(db)
                 if user is None:
                     return self.send_json(HTTPStatus.UNAUTHORIZED, {"error": "No hay una sesión activa."})
-                return self.send_json(HTTPStatus.OK, {"user": user_payload(user)})
+                return self.send_json(HTTPStatus.OK, {"user": user_payload(db, user)})
             if path == "/api/admin/overview":
                 if self.require_admin(db) is None:
                     return
@@ -480,7 +487,11 @@ class TravelSnapHandler(SimpleHTTPRequestHandler):
                 return self.send_json(HTTPStatus.OK, {"post": post, "comment_count": comments})
             if path.startswith("/api/users/"):
                 handle = path.removeprefix("/api/users/").strip("/")
-                profile = db.execute("SELECT id,name,handle,avatar,bio FROM users WHERE handle=? COLLATE NOCASE AND role<>'admin'", (handle,)).fetchone()
+                profile = db.execute("""SELECT u.id,u.name,u.handle,u.avatar,u.bio,
+                    (SELECT COUNT(*) FROM posts p WHERE p.user_id=u.id) AS post_count,
+                    (SELECT COUNT(*) FROM follows f WHERE f.followed_id=u.id) AS followers_count,
+                    (SELECT COUNT(*) FROM follows f WHERE f.follower_id=u.id) AS following_count
+                    FROM users u WHERE u.handle=? COLLATE NOCASE AND u.role<>'admin'""", (handle,)).fetchone()
                 if profile is None:
                     return self.send_json(HTTPStatus.NOT_FOUND, {"error": "No encontramos ese perfil."})
                 viewer = self.current_user(db)
@@ -564,7 +575,7 @@ class TravelSnapHandler(SimpleHTTPRequestHandler):
                     self.record_login_failure(False)
                 session_cookie = self.create_session(db, user["id"])
                 db.commit()
-                return self.send_json(HTTPStatus.OK, {"user": user_payload(user)}, [("Set-Cookie", session_cookie)])
+                return self.send_json(HTTPStatus.OK, {"user": user_payload(db, user)}, [("Set-Cookie", session_cookie)])
 
         if path == "/api/logout":
             token = self.cookie_token()
@@ -771,7 +782,7 @@ class TravelSnapHandler(SimpleHTTPRequestHandler):
             if old_avatar != avatar:
                 delete_upload_if_unused(old_avatar)
             updated = db.execute("SELECT * FROM users WHERE id=?", (user["id"],)).fetchone()
-            return self.send_json(HTTPStatus.OK, {"user": user_payload(updated)})
+            return self.send_json(HTTPStatus.OK, {"user": user_payload(db, updated)})
 
     def do_DELETE(self):
         path = urlparse(self.path).path

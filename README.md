@@ -21,6 +21,7 @@ Somos **Samuel Arias, Santiago Mejía, Juan Sebastián Molina y Andrés Velásqu
 - Ahora también se pueden leer y publicar comentarios. El servidor valida el texto y lo relaciona con la cuenta y la publicación.
 - En la HU06 implementamos una vista previa para la URL HTTPS: mostramos si la imagen carga, avisamos cuando falla y permitimos revisar la publicación antes de confirmarla.
 - En **Mi perfil** se pueden editar nombre visible, biografía y foto. Los perfiles públicos muestran esos datos y las publicaciones recientes.
+- El perfil ahora presenta el total de publicaciones, seguidores y cuentas seguidas. Cada persona puede editar una descripción de hasta 500 caracteres, que también aparece en su perfil público.
 - En la HU15 se pueden buscar por ciudad, país, título o descripción desde la API, sin distinguir mayúsculas ni tildes. También hay opción para limpiar la búsqueda y un mensaje cuando no hay resultados.
 - La HU20 agrega una bandeja interna para avisos de seguidores, likes y comentarios en publicaciones propias. El contador se actualiza periódicamente mientras la sesión está activa; no envía correos ni notificaciones push del navegador.
 - La búsqueda consulta la API y encuentra coincidencias en ciudad, país, título y descripción, ignorando mayúsculas y tildes.
