@@ -48,6 +48,9 @@
 #searchStatus:empty{display:none}
 @media(max-width:680px){.profile-edit{align-items:flex-start;flex-wrap:wrap}.feed-search{padding:13px}.search-controls .btn{padding:10px}}
 
+.profile-card{background:#fff;border:1px solid var(--line);border-radius:8px;padding:24px;margin-bottom:22px}.profile-card-top{display:flex;align-items:center;gap:16px}.profile-card-top>.avatar{width:82px;height:82px;flex:0 0 82px;font-size:20px}.profile-identity{min-width:130px}.profile-identity h2{font:600 20px 'DM Sans',sans-serif;margin:0 0 5px}.profile-identity>span{font-size:12px;color:var(--muted)}.profile-stats{display:flex;align-items:center;gap:clamp(14px,3vw,38px);margin-left:auto}.profile-stats>div{display:grid;justify-items:center;gap:3px;min-width:70px}.profile-stats strong{font-size:17px}.profile-stats span{font-size:11px;color:var(--muted)}.profile-bio{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6;font-size:13px;margin:20px 0 16px}.profile-card>.btn{font-size:12px;padding:9px 16px}.field-hint{display:block;color:var(--muted);font-size:10px;margin-top:6px}
+@media(max-width:680px){.profile-card{padding:18px}.profile-card-top{align-items:flex-start;flex-wrap:wrap}.profile-card-top>.avatar{width:64px;height:64px;flex-basis:64px}.profile-identity{padding-top:8px}.profile-stats{width:100%;justify-content:space-around;margin:12px 0 0}.profile-stats>div{min-width:0}.profile-bio{margin-top:15px}}
+
 /* HU20: bandeja de notificaciones sociales */
 .app-nav{position:relative;z-index:4}
 .app-nav-inner{position:relative}

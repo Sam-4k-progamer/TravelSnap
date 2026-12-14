@@ -145,6 +145,20 @@ function updatePostList() {
   if (more) more.hidden = !nextCursor;
 }
 
+function profileCard(profile, editable) {
+  return `<section class="profile-card" aria-label="Perfil de ${esc(profile.name)}">
+    <div class="profile-card-top">${avatar(profile.avatar, profile.name)}<div class="profile-identity"><h2>${esc(profile.name)}</h2><span>@${esc(profile.handle)}</span></div>
+      <div class="profile-stats" aria-label="Estadísticas del perfil">
+        <div><strong>${Number(profile.post_count || 0)}</strong><span>publicaciones</span></div>
+        <div><strong>${Number(profile.followers_count || 0)}</strong><span>seguidores</span></div>
+        <div><strong>${Number(profile.following_count || 0)}</strong><span>seguidos</span></div>
+      </div>
+    </div>
+    <p class="profile-bio">${esc(profile.bio || (editable ? 'Añade una descripción para contar quién eres y qué lugares te inspiran.' : 'Este viajero aún no ha añadido una descripción.'))}</p>
+    ${editable ? '<button class="btn btn-outline" type="button" data-edit-profile>Editar perfil</button>' : ''}
+  </section>`;
+}
+
 function renderApp() {
   const visiblePosts = visibleFeedPosts();
   const isProfile = activeTab === 'profile';
@@ -152,13 +166,13 @@ function renderApp() {
   const profile = isPublicProfile ? selectedProfile : user;
   const searchBox = isProfile || isPublicProfile ? '' : `<div class="feed-search"><label for="feedSearch">Buscar publicaciones</label><div class="search-controls"><input id="feedSearch" type="search" autocomplete="off" placeholder="Ej. Bogotá, Colombia o Italia" maxlength="80" value="${esc(searchTerm)}"><button type="button" id="clearSearch" class="btn btn-outline" data-clear-search ${searchTerm ? '' : 'disabled'}>Limpiar</button></div><p id="searchStatus" role="status" aria-live="polite">${searchTerm.trim() ? `${visiblePosts.length} publicaciones encontradas` : ''}</p></div>`;
   app.innerHTML = `<header class="app-nav"><div class="app-nav-inner"><a class="brand" href="#"><span class="brand-mark">✳</span>travel<span style="font-weight:400">snap</span></a><nav class="app-nav-links"><button data-tab="feed" class="${activeTab === 'feed' ? 'active' : ''}">Inicio</button><button data-tab="profile" class="${isProfile ? 'active' : ''}">Mi perfil</button>${user.role === 'admin' ? `<button data-tab="admin" class="${activeTab === 'admin' ? 'active' : ''}">Admin</button>` : ''}</nav>${notificationControl()}<div class="app-user">${avatar(user.avatar, user.name)}<div><div class="user-name">${esc(user.name)}</div><div class="quiet">${user.role === 'admin' ? 'Administrador' : 'Viajero/a'}</div></div><button class="btn btn-outline" style="padding:9px 13px;font-size:11px;margin-left:8px" data-logout>Salir</button></div></div></header>
-  ${activeTab === 'admin' ? adminHtml() : `  <div class="app-shell"><main class="app-main"><section><div class="feed-title"><div><span class="eyebrow">${isProfile || isPublicProfile ? 'Tu espacio viajero' : 'Tu dosis de inspiración'}</span><h1>${isProfile ? 'Mi perfil' : isPublicProfile ? esc(profile.name) : 'Explora el mundo'}</h1><p>${isProfile || isPublicProfile ? esc(profile.bio || `@${profile.handle}`) : 'Historias frescas de viajeros como tú.'}</p></div><button class="btn" data-compose>＋ Publicar</button></div>${isProfile ? `<div class="profile-edit">${avatar(user.avatar, user.name)}<div><span class="side-label">Perfil viajero</span><strong>${esc(user.name)}</strong><span class="quiet">@${esc(user.handle)}</span><p>${esc(user.bio || 'Cuéntanos sobre tus viajes.')}</p></div><button class="btn btn-outline" type="button" data-edit-profile>Editar perfil</button></div>` : searchBox}<div id="postList">${postsHtml(visiblePosts)}</div><button class="btn btn-outline load-more" id="loadMorePosts" type="button" ${nextCursor ? '' : 'hidden'}>Cargar más historias</button></section>
+  ${activeTab === 'admin' ? adminHtml() : `  <div class="app-shell"><main class="app-main"><section><div class="feed-title"><div><span class="eyebrow">${isProfile || isPublicProfile ? 'Tu espacio viajero' : 'Tu dosis de inspiración'}</span><h1>${isProfile ? 'Mi perfil' : isPublicProfile ? 'Perfil de viajero' : 'Explora el mundo'}</h1><p>${isProfile ? 'Tus publicaciones, comunidad y presentación.' : isPublicProfile ? 'Publicaciones y perfil público.' : 'Historias frescas de viajeros como tú.'}</p></div><button class="btn" data-compose>＋ Publicar</button></div>${isProfile || isPublicProfile ? profileCard(profile, isProfile) : searchBox}<div id="postList">${postsHtml(visiblePosts)}</div><button class="btn btn-outline load-more" id="loadMorePosts" type="button" ${nextCursor ? '' : 'hidden'}>Cargar más historias</button></section>
   <aside class="sidebar"><div class="sidebar-card"><div class="side-label">Tu perfil viajero</div><h3>¡Qué bueno verte, ${esc(user.name.split(' ')[0])}!</h3><div class="sidebar-profile">${avatar(null, user.name)}<div><div class="user-name">${esc(user.name)}</div><div class="quiet">Una historia en cada destino.</div></div></div><button class="btn btn-outline" style="width:100%;font-size:11px;padding:9px" data-tab="profile">Ver mi perfil</button></div>
   <div class="sidebar-card"><div class="side-label">Comunidad</div><h3>Viajeros para seguir</h3>${suggestions.map(person => `<div class="sidebar-profile">${avatar(person.avatar, person.name)}<div><div class="user-name">${esc(person.name)}</div><div class="quiet">@${esc(person.handle)}</div></div><button class="btn btn-outline follow" data-follow="${esc(person.handle)}">${person.followed ? 'Siguiendo' : 'Seguir'}</button></div>`).join('')}</div><div class="sidebar-card side-note"><div class="side-label">Una nota de viaje</div><p>“No todos los que vagan están perdidos.”<br><strong>— J. R. R. Tolkien</strong></p></div></aside></main></div>`}`;
 }
 
 function openEditProfile() {
-  document.body.insertAdjacentHTML('beforeend', `<div class="modal-backdrop" id="modalBackdrop"><section class="modal" role="dialog" aria-modal="true" aria-labelledby="editProfileTitle"><button class="modal-close" data-close aria-label="Cerrar">×</button><span class="eyebrow">Mi perfil</span><h2 id="editProfileTitle">Editar perfil</h2><p>Actualiza la información que ven otros viajeros.</p><form id="editProfileForm" novalidate><label class="field"><span>Nombre visible</span><input type="text" name="name" autocomplete="name" required minlength="2" maxlength="80" value="${esc(user.name)}"></label><label class="field"><span>Biografía</span><textarea name="bio" maxlength="500">${esc(user.bio || '')}</textarea></label><label class="field"><span>URL de foto de perfil (opcional)</span><input type="url" name="avatar" value="${esc(user.avatar || '')}" placeholder="https://…"></label><label class="field"><span>O elige una imagen (PNG, JPG o WebP, hasta 5 MB)</span><input type="file" name="avatar_file" accept="image/png,image/jpeg,image/webp"></label><div class="form-error" id="profileError" role="alert"></div><button class="btn" type="submit">Guardar cambios</button></form></section></div>`);
+  document.body.insertAdjacentHTML('beforeend', `<div class="modal-backdrop" id="modalBackdrop"><section class="modal" role="dialog" aria-modal="true" aria-labelledby="editProfileTitle"><button class="modal-close" data-close aria-label="Cerrar">×</button><span class="eyebrow">Mi perfil</span><h2 id="editProfileTitle">Editar perfil</h2><p>Actualiza la información que ven otros viajeros.</p><form id="editProfileForm" novalidate><label class="field"><span>Nombre visible</span><input type="text" name="name" autocomplete="name" required minlength="2" maxlength="80" value="${esc(user.name)}"></label><label class="field"><span>Descripción</span><textarea name="bio" maxlength="500" placeholder="Cuéntales quién eres, qué te gusta viajar y qué lugares te inspiran…">${esc(user.bio || '')}</textarea><small class="field-hint">Hasta 500 caracteres. Se mostrará en tu perfil.</small></label><label class="field"><span>URL de foto de perfil (opcional)</span><input type="url" name="avatar" value="${esc(user.avatar || '')}" placeholder="https://…"></label><label class="field"><span>O elige una imagen (PNG, JPG o WebP, hasta 5 MB)</span><input type="file" name="avatar_file" accept="image/png,image/jpeg,image/webp"></label><div class="form-error" id="profileError" role="alert"></div><button class="btn" type="submit">Guardar cambios</button></form></section></div>`);
   document.querySelector('#editProfileForm [name="name"]').focus();
 }
 
@@ -174,7 +188,8 @@ async function loadAppData() {
   const postsRequest = activeTab === 'public-profile' && selectedProfile
     ? api(`/api/users/${encodeURIComponent(selectedProfile.handle)}`)
     : api(`/api/posts${params.size ? `?${params}` : ''}`);
-  const [postData, suggestionData, notificationData] = await Promise.all([postsRequest, api('/api/suggestions'), api('/api/notifications')]);
+  const [postData, suggestionData, notificationData, userData] = await Promise.all([postsRequest, api('/api/suggestions'), api('/api/notifications'), api('/api/me')]);
+  user = userData.user;
   if (activeTab === 'public-profile') {
     selectedProfile = postData.profile;
     posts = postData.posts;

@@ -34,6 +34,23 @@ class ExtendedApiTests(unittest.TestCase):
         self.assertEqual(profile["profile"]["name"], "Lucía Fernández")
         self.assertIn("p1", [item["id"] for item in profile["posts"]])
 
+    def test_profile_returns_live_post_follower_and_following_counts(self):
+        traveler, cookie = self.register("socialstats")
+        payload = {"image": "https://images.example.test/profile.jpg", "title": "Mi viaje", "description": "Una aventura", "city": "Cali", "country": "Colombia"}
+        status, _, _ = self.req("/api/posts", "POST", payload, cookie)
+        self.assertEqual(status, 201)
+        follower, follower_cookie = self.register("profilefollower")
+        status, _, _ = self.req(f"/api/follows/{traveler['handle']}", "POST", {}, follower_cookie)
+        self.assertEqual(status, 200)
+        status, _, _ = self.req("/api/follows/lucia.viaja", "POST", {}, cookie)
+        self.assertEqual(status, 200)
+        status, own_profile, _ = self.req("/api/me", cookie=cookie)
+        self.assertEqual(status, 200)
+        self.assertEqual((own_profile["user"]["post_count"], own_profile["user"]["followers_count"], own_profile["user"]["following_count"]), (1, 1, 1))
+        status, public_profile, _ = self.req(f"/api/users/{traveler['handle']}")
+        self.assertEqual(status, 200)
+        self.assertEqual((public_profile["profile"]["post_count"], public_profile["profile"]["followers_count"], public_profile["profile"]["following_count"]), (1, 1, 1))
+
     def test_profile_bio_and_avatar_can_be_updated_by_its_owner(self):
         user, cookie = self.register("profilefields")
         status, result, _ = self.req("/api/me", "PATCH", {"name": user["name"], "bio": "Viajo por Colombia", "avatar": "https://images.example.test/avatar.jpg"}, cookie)
