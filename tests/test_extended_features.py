@@ -51,6 +51,45 @@ class ExtendedApiTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual((public_profile["profile"]["post_count"], public_profile["profile"]["followers_count"], public_profile["profile"]["following_count"]), (1, 1, 1))
 
+    def test_discovery_search_categories_return_users_photos_trends_and_empty_videos(self):
+        from urllib.parse import urlencode
+
+        for kind, query, key in (("users", "lucia", "handle"), ("photos", "Cinque Terre", "title"), ("trends", "Italia", "country")):
+            params = urlencode({"type": kind, "q": query})
+            status, result, _ = self.req(f"/api/discover?{params}", cookie=self.register(f"discover{kind}")[1])
+            self.assertEqual(status, 200)
+            self.assertTrue(result["results"])
+            self.assertIn("lucia" if kind == "users" else "Un rincón" if kind == "photos" else "Italia", result["results"][0][key])
+        cookie = self.register("discovervideos")[1]
+        status, result, _ = self.req("/api/discover?type=videos", cookie=cookie)
+        self.assertEqual(status, 200)
+        self.assertEqual(result["results"], [])
+        self.assertIn("todavía no tiene", result["message"])
+
+    def test_post_can_be_shared_only_with_followed_accounts_and_creates_notification(self):
+        sender, sender_cookie = self.register("sharesender")
+        recipient, recipient_cookie = self.register("sharerecipient")
+        status, created, _ = self.req("/api/posts", "POST", {"image": "https://images.example.test/share.jpg", "title": "Viaje", "description": "Una historia", "city": "Cali", "country": "Colombia"}, sender_cookie)
+        self.assertEqual(status, 201)
+        status, _, _ = self.req(f"/api/posts/{created['id']}/shares", "POST", {"recipient_ids": [recipient["id"]]}, sender_cookie)
+        self.assertEqual(status, 403)
+        status, following, _ = self.req("/api/following", cookie=sender_cookie)
+        self.assertEqual(following["users"], [])
+        status, _, _ = self.req(f"/api/follows/{recipient['handle']}", "POST", {}, sender_cookie)
+        self.assertEqual(status, 200)
+        status, following, _ = self.req("/api/following", cookie=sender_cookie)
+        self.assertEqual(following["users"][0]["id"], recipient["id"])
+        status, shared, _ = self.req(f"/api/posts/{created['id']}/shares", "POST", {"recipient_ids": [recipient["id"]]}, sender_cookie)
+        self.assertEqual(status, 201)
+        self.assertEqual(shared["shared_count"], 1)
+        status, inbox, _ = self.req("/api/notifications", cookie=recipient_cookie)
+        self.assertEqual(status, 200)
+        share_notice = next(item for item in inbox["notifications"] if item["type"] == "share")
+        self.assertEqual(share_notice["post_id"], created["id"])
+        self.assertGreaterEqual(inbox["unread_count"], 1)
+        status, _, _ = self.req(f"/api/notifications/{share_notice['id']}", "PATCH", {"read": True}, recipient_cookie)
+        self.assertEqual(status, 200)
+
     def test_profile_bio_and_avatar_can_be_updated_by_its_owner(self):
         user, cookie = self.register("profilefields")
         status, result, _ = self.req("/api/me", "PATCH", {"name": user["name"], "bio": "Viajo por Colombia", "avatar": "https://images.example.test/avatar.jpg"}, cookie)

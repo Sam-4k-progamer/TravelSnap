@@ -22,10 +22,10 @@ Somos **Samuel Arias, Santiago Mejía, Juan Sebastián Molina y Andrés Velásqu
 - En la HU06 implementamos una vista previa para la URL HTTPS: mostramos si la imagen carga, avisamos cuando falla y permitimos revisar la publicación antes de confirmarla.
 - En **Mi perfil** se pueden editar nombre visible, biografía y foto. Los perfiles públicos muestran esos datos y las publicaciones recientes.
 - El perfil ahora presenta el total de publicaciones, seguidores y cuentas seguidas. Cada persona puede editar una descripción de hasta 500 caracteres, que también aparece en su perfil público.
+- **Compartir** copia el enlace o envía una publicación dentro de TravelSnap a cuentas seguidas; quien la recibe puede abrirla desde sus notificaciones.
+- Desde **Buscar** se puede explorar por tendencias de destinos, usuarios, fotos y videos. Los videos aparecen como una categoría informativa porque aún no se pueden publicar en TravelSnap.
 - En la HU15 se pueden buscar por ciudad, país, título o descripción desde la API, sin distinguir mayúsculas ni tildes. También hay opción para limpiar la búsqueda y un mensaje cuando no hay resultados.
 - La HU20 agrega una bandeja interna para avisos de seguidores, likes y comentarios en publicaciones propias. El contador se actualiza periódicamente mientras la sesión está activa; no envía correos ni notificaciones push del navegador.
-- La búsqueda consulta la API y encuentra coincidencias en ciudad, país, título y descripción, ignorando mayúsculas y tildes.
-- La HU20 agrega una bandeja de notificaciones dentro de la aplicación para nuevos seguidores, likes y comentarios en publicaciones propias. El contador se actualiza mientras la sesión está activa; no envía correos ni notificaciones push del navegador.
 - Dejamos el esquema de la base en SQL y dibujamos el modelo entidad-relación.
 - El feed prioriza las publicaciones de viajeros seguidos y permite cargar más resultados por páginas.
 - En los formularios de crear y editar publicaciones, el país sugiere países disponibles y las ciudades sugeridas cambian según el país elegido; también se puede escribir un lugar que no esté en la lista.
@@ -64,15 +64,18 @@ Las sesiones usan una cookie `HttpOnly` y `SameSite=Strict`, `Secure` al activar
 | `GET /api/me` | Consultar la cuenta de la sesión actual. |
 | `PATCH /api/me` | Actualizar nombre, biografía y avatar de la cuenta autenticada. |
 | `GET /api/posts?limit=20&cursor=...&q=...` | Consultar el feed paginado, priorizado por seguidos y filtrado por texto. |
+| `GET /api/discover?type=trends&q=...` / `type=users` / `type=photos` / `type=videos` | Buscar destinos en tendencia, usuarios y fotos; videos muestra el estado de esa categoría. |
 | `GET /api/posts/{id}` | Consultar una publicación individual. |
 | `GET /api/users/{handle}` | Consultar el perfil público y sus publicaciones recientes. |
 | `POST /api/posts` | Crear una publicación con URL HTTPS o imagen cargada. |
+| `POST /api/posts/{id}/shares` | Compartir una publicación con cuentas seguidas; genera notificaciones internas. |
 | `PATCH /api/posts/{id}` | Editar foto URL, título, descripción, ciudad y país de una publicación propia. |
 | `DELETE /api/posts/{id}` | Eliminar una publicación propia. |
 | `POST` / `DELETE /api/posts/{id}/likes` | Añadir o quitar el like de la sesión. |
 | `GET /api/posts/{id}/comments` | Consultar comentarios de una publicación. |
 | `POST /api/posts/{id}/comments` | Crear un comentario con sesión iniciada. |
 | `POST` / `DELETE /api/follows/{handle}` | Seguir o dejar de seguir a un viajero. |
+| `GET /api/following` | Consultar las cuentas seguidas por la sesión para compartir publicaciones. |
 | `GET /api/notifications` | Consultar notificaciones propias y el contador de avisos sin leer. |
 | `PATCH /api/notifications/{id}` | Marcar una notificación propia como leída o pendiente. |
 | `PATCH /api/notifications/read-all` | Marcar como leídas todas las notificaciones propias. |

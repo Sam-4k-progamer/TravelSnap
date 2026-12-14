@@ -77,6 +77,9 @@ let notificationTimer;
 let nextCursor = null;
 let selectedProfile = null;
 let loadingMore = false;
+let discoveryType = 'trends';
+let discoveryQuery = '';
+let discoveryResults = [];
 
 async function api(path, { method = 'GET', body } = {}) {
   const options = { method, credentials: 'same-origin', headers: {} };
@@ -110,7 +113,7 @@ function avatar(url, name) {
 }
 
 function notificationText(item) {
-  const action = { follow: 'empezó a seguirte', like: 'le dio me gusta a tu publicación', comment: 'comentó tu publicación' }[item.type] || 'tuvo actividad contigo';
+  const action = { follow: 'empezó a seguirte', like: 'le dio me gusta a tu publicación', comment: 'comentó tu publicación', share: 'te compartió una publicación' }[item.type] || 'tuvo actividad contigo';
   return `${item.actor_name} ${action}${item.post_title ? `: “${item.post_title}”` : ''}`;
 }
 
@@ -209,14 +212,27 @@ function profileCard(profile, editable) {
   </section>`;
 }
 
+function discoveryResultsHtml() {
+  if (discoveryType === 'videos') return `<div class="empty-state"><div class="serif">Todavía no hay videos</div><p>${esc(discoveryResults.message || 'TravelSnap por ahora comparte fotografías.')}</p></div>`;
+  if (!discoveryResults.length) return `<div class="empty-state"><div class="serif">No encontramos resultados</div><p>Prueba con otro nombre, lugar o palabra.</p></div>`;
+  if (discoveryType === 'users') return `<div class="discovery-users">${discoveryResults.map(person => `<button class="discovery-user" type="button" data-open-profile="${esc(person.handle)}">${avatar(person.avatar, person.name)}<span><strong>${esc(person.name)}</strong><small>@${esc(person.handle)}</small></span><span class="discovery-user-count">${person.followers_count} seguidores</span></button>`).join('')}</div>`;
+  if (discoveryType === 'trends') return `<div class="discovery-trends">${discoveryResults.map(place => `<button type="button" class="trend-result" data-trend-city="${esc(place.city)}" data-trend-country="${esc(place.country)}"><span class="trend-rank">↗</span><span><strong>${esc(place.city)}</strong><small>${esc(place.country)}</small></span><span class="trend-count">${place.post_count} ${place.post_count === 1 ? 'foto' : 'fotos'}</span></button>`).join('')}</div>`;
+  return `<div class="discovery-photos">${postsHtml(discoveryResults)}</div>`;
+}
+
+function discoveryHtml() {
+  const categories = [['trends', 'Tendencias'], ['videos', 'Videos'], ['users', 'Usuarios'], ['photos', 'Fotos']];
+  return `<div class="app-shell discovery-shell"><main class="app-main"><section><div class="feed-title"><div><span class="eyebrow">Descubre TravelSnap</span><h1>Buscar</h1><p>Encuentra viajeros, destinos y publicaciones.</p></div></div><div class="feed-search discovery-search"><label for="globalSearch">Búsqueda general</label><input id="globalSearch" type="search" autocomplete="off" placeholder="Busca lugares, publicaciones o personas…" maxlength="80" value="${esc(discoveryQuery)}"><div class="discovery-tabs" role="tablist" aria-label="Categorías de búsqueda">${categories.map(([key, label]) => `<button type="button" role="tab" aria-selected="${discoveryType === key}" class="${discoveryType === key ? 'active' : ''}" data-discover-type="${key}">${label}</button>`).join('')}</div><div id="discoveryResults" aria-live="polite">${discoveryResultsHtml()}</div></div></section></main></div>`;
+}
+
 function renderApp() {
   const visiblePosts = visibleFeedPosts();
   const isProfile = activeTab === 'profile';
   const isPublicProfile = activeTab === 'public-profile';
   const profile = isPublicProfile ? selectedProfile : user;
   const searchBox = isProfile || isPublicProfile ? '' : `<div class="feed-search"><label for="feedSearch">Buscar publicaciones</label><div class="search-controls"><input id="feedSearch" type="search" autocomplete="off" placeholder="Ej. Bogotá, Colombia o Italia" maxlength="80" value="${esc(searchTerm)}"><button type="button" id="clearSearch" class="btn btn-outline" data-clear-search ${searchTerm ? '' : 'disabled'}>Limpiar</button></div><p id="searchStatus" role="status" aria-live="polite">${searchTerm.trim() ? `${visiblePosts.length} publicaciones encontradas` : ''}</p></div>`;
-  app.innerHTML = `<header class="app-nav"><div class="app-nav-inner"><a class="brand" href="#"><span class="brand-mark">✳</span>travel<span style="font-weight:400">snap</span></a><nav class="app-nav-links"><button data-tab="feed" class="${activeTab === 'feed' ? 'active' : ''}">Inicio</button><button data-tab="profile" class="${isProfile ? 'active' : ''}">Mi perfil</button>${user.role === 'admin' ? `<button data-tab="admin" class="${activeTab === 'admin' ? 'active' : ''}">Admin</button>` : ''}</nav>${notificationControl()}<div class="app-user">${avatar(user.avatar, user.name)}<div><div class="user-name">${esc(user.name)}</div><div class="quiet">${user.role === 'admin' ? 'Administrador' : 'Viajero/a'}</div></div><button class="btn btn-outline" style="padding:9px 13px;font-size:11px;margin-left:8px" data-logout>Salir</button></div></div></header>
-  ${activeTab === 'admin' ? adminHtml() : `  <div class="app-shell"><main class="app-main"><section><div class="feed-title"><div><span class="eyebrow">${isProfile || isPublicProfile ? 'Tu espacio viajero' : 'Tu dosis de inspiración'}</span><h1>${isProfile ? 'Mi perfil' : isPublicProfile ? 'Perfil de viajero' : 'Explora el mundo'}</h1><p>${isProfile ? 'Tus publicaciones, comunidad y presentación.' : isPublicProfile ? 'Publicaciones y perfil público.' : 'Historias frescas de viajeros como tú.'}</p></div><button class="btn" data-compose>＋ Publicar</button></div>${isProfile || isPublicProfile ? profileCard(profile, isProfile) : searchBox}<div id="postList">${postsHtml(visiblePosts)}</div><button class="btn btn-outline load-more" id="loadMorePosts" type="button" ${nextCursor ? '' : 'hidden'}>Cargar más historias</button></section>
+  app.innerHTML = `<header class="app-nav"><div class="app-nav-inner"><a class="brand" href="#"><span class="brand-mark">✳</span>travel<span style="font-weight:400">snap</span></a><nav class="app-nav-links"><button data-tab="feed" class="${activeTab === 'feed' ? 'active' : ''}">Inicio</button><button data-tab="discover" class="${activeTab === 'discover' ? 'active' : ''}">Buscar</button><button data-tab="profile" class="${isProfile ? 'active' : ''}">Mi perfil</button>${user.role === 'admin' ? `<button data-tab="admin" class="${activeTab === 'admin' ? 'active' : ''}">Admin</button>` : ''}</nav>${notificationControl()}<div class="app-user">${avatar(user.avatar, user.name)}<div><div class="user-name">${esc(user.name)}</div><div class="quiet">${user.role === 'admin' ? 'Administrador' : 'Viajero/a'}</div></div><button class="btn btn-outline" style="padding:9px 13px;font-size:11px;margin-left:8px" data-logout>Salir</button></div></div></header>
+  ${activeTab === 'admin' ? adminHtml() : activeTab === 'discover' ? discoveryHtml() : `  <div class="app-shell"><main class="app-main"><section><div class="feed-title"><div><span class="eyebrow">${isProfile || isPublicProfile ? 'Tu espacio viajero' : 'Tu dosis de inspiración'}</span><h1>${isProfile ? 'Mi perfil' : isPublicProfile ? 'Perfil de viajero' : 'Explora el mundo'}</h1><p>${isProfile ? 'Tus publicaciones, comunidad y presentación.' : isPublicProfile ? 'Publicaciones y perfil público.' : 'Historias frescas de viajeros como tú.'}</p></div><button class="btn" data-compose>＋ Publicar</button></div>${isProfile || isPublicProfile ? profileCard(profile, isProfile) : searchBox}<div id="postList">${postsHtml(visiblePosts)}</div><button class="btn btn-outline load-more" id="loadMorePosts" type="button" ${nextCursor ? '' : 'hidden'}>Cargar más historias</button></section>
   <aside class="sidebar"><div class="sidebar-card"><div class="side-label">Tu perfil viajero</div><h3>¡Qué bueno verte, ${esc(user.name.split(' ')[0])}!</h3><div class="sidebar-profile">${avatar(null, user.name)}<div><div class="user-name">${esc(user.name)}</div><div class="quiet">Una historia en cada destino.</div></div></div><button class="btn btn-outline" style="width:100%;font-size:11px;padding:9px" data-tab="profile">Ver mi perfil</button></div>
   <div class="sidebar-card"><div class="side-label">Comunidad</div><h3>Viajeros para seguir</h3>${suggestions.map(person => `<div class="sidebar-profile">${avatar(person.avatar, person.name)}<div><div class="user-name">${esc(person.name)}</div><div class="quiet">@${esc(person.handle)}</div></div><button class="btn btn-outline follow" data-follow="${esc(person.handle)}">${person.followed ? 'Siguiendo' : 'Seguir'}</button></div>`).join('')}</div><div class="sidebar-card side-note"><div class="side-label">Una nota de viaje</div><p>“No todos los que vagan están perdidos.”<br><strong>— J. R. R. Tolkien</strong></p></div></aside></main></div>`}`;
 }
@@ -238,12 +254,18 @@ async function loadAppData() {
   if (activeTab === 'feed' && searchTerm.trim()) params.set('q', searchTerm.trim());
   const postsRequest = activeTab === 'public-profile' && selectedProfile
     ? api(`/api/users/${encodeURIComponent(selectedProfile.handle)}`)
-    : api(`/api/posts${params.size ? `?${params}` : ''}`);
+    : activeTab === 'discover'
+      ? api(`/api/discover?${new URLSearchParams({ type: discoveryType, q: discoveryQuery })}`)
+      : api(`/api/posts${params.size ? `?${params}` : ''}`);
   const [postData, suggestionData, notificationData, userData] = await Promise.all([postsRequest, api('/api/suggestions'), api('/api/notifications'), api('/api/me')]);
   user = userData.user;
   if (activeTab === 'public-profile') {
     selectedProfile = postData.profile;
     posts = postData.posts;
+    nextCursor = null;
+  } else if (activeTab === 'discover') {
+    discoveryResults = postData.results;
+    posts = discoveryType === 'photos' ? discoveryResults : [];
     nextCursor = null;
   } else {
     posts = postData.posts;
@@ -291,6 +313,38 @@ async function searchPosts(query) {
   } catch (error) {
     if (requestId === searchPosts.requestId) notify(error.message);
   }
+}
+
+async function searchDiscovery(query = discoveryQuery) {
+  const requestId = (searchDiscovery.requestId || 0) + 1;
+  searchDiscovery.requestId = requestId;
+  const target = document.querySelector('#discoveryResults');
+  if (target) target.innerHTML = '<div class="empty-state"><div class="serif">Buscando…</div></div>';
+  const params = new URLSearchParams({ type: discoveryType, q: query });
+  try {
+    const result = await api(`/api/discover?${params}`);
+    if (requestId !== searchDiscovery.requestId) return;
+    discoveryResults = result.results;
+    if (discoveryType === 'videos' && result.message) discoveryResults.message = result.message;
+    if (discoveryType === 'photos') posts = result.results;
+    if (target?.isConnected) target.innerHTML = discoveryResultsHtml();
+  } catch (error) {
+    if (requestId === searchDiscovery.requestId && target?.isConnected) target.innerHTML = `<div class="empty-state"><p>${esc(error.message)}</p></div>`;
+  }
+}
+
+async function copyPostLink(postId) {
+  const url = new URL(location.href);
+  url.searchParams.set('post', postId);
+  await navigator.clipboard.writeText(url.href);
+  notify('Enlace copiado.');
+}
+
+async function openShare(postId) {
+  const result = await api('/api/following');
+  const people = result.users;
+  const choices = people.length ? `<form id="shareForm" data-post="${esc(postId)}"><div class="share-people">${people.map(person => `<label class="share-person"><input type="checkbox" name="recipient" value="${esc(person.id)}"><span>${avatar(person.avatar, person.name)}</span><span><strong>${esc(person.name)}</strong><small>@${esc(person.handle)}</small></span></label>`).join('')}</div><button class="btn" type="submit" disabled>Compartir con seleccionados</button></form>` : '<p class="share-empty">Todavía no sigues a nadie. Puedes copiar el enlace y enviarlo donde quieras.</p>';
+  document.body.insertAdjacentHTML('beforeend', `<div class="modal-backdrop" id="modalBackdrop"><section class="modal share-modal" role="dialog" aria-modal="true" aria-labelledby="shareTitle"><button class="modal-close" data-close aria-label="Cerrar">×</button><span class="eyebrow">Comparte la aventura</span><h2 id="shareTitle">Compartir publicación</h2><button class="btn btn-outline share-copy" type="button" data-copy-post-link="${esc(postId)}">⧉ Copiar enlace</button>${choices}</section></div>`);
 }
 
 function openAuth(mode) {
@@ -545,6 +599,7 @@ document.addEventListener('click', async event => {
       if (!item.read_at) await api(`/api/notifications/${encodeURIComponent(item.id)}`, { method: 'PATCH', body: { read: true } });
       notificationsOpen = false;
       if (item.post_id) {
+        if (item.type === 'share') { await openPostDetail(item.post_id); return; }
         activeTab = 'feed';
         searchTerm = '';
         await loadAppData();
@@ -556,6 +611,33 @@ document.addEventListener('click', async event => {
         notify(`${item.actor_name} empezó a seguirte.`);
       }
     } catch (error) { notify(error.message); }
+    return;
+  }
+  const discoverTab = event.target.closest('[data-discover-type]');
+  if (discoverTab) {
+    discoveryType = discoverTab.dataset.discoverType;
+    document.querySelectorAll('[data-discover-type]').forEach(button => {
+      const active = button === discoverTab;
+      button.classList.toggle('active', active);
+      button.setAttribute('aria-selected', String(active));
+    });
+    await searchDiscovery();
+    return;
+  }
+  const trend = event.target.closest('[data-trend-city]');
+  if (trend) {
+    discoveryQuery = trend.dataset.trendCity;
+    discoveryType = 'photos';
+    renderApp();
+    const search = document.querySelector('#globalSearch');
+    if (search) search.value = discoveryQuery;
+    await searchDiscovery();
+    return;
+  }
+  const copyLinkButton = event.target.closest('[data-copy-post-link]');
+  if (copyLinkButton) {
+    try { await copyPostLink(copyLinkButton.dataset.copyPostLink); }
+    catch { notify('No se pudo copiar; revisa los permisos del navegador.'); }
     return;
   }
   const dot = event.target.closest('[data-slide]');
@@ -667,8 +749,8 @@ document.addEventListener('click', async event => {
   const commentsButton = event.target.closest('[data-comments]');
   if (commentsButton) return openComments(commentsButton.dataset.comments);
   if (event.target.closest('[data-share]')) {
-    try { const url = new URL(location.href); url.searchParams.set('post', event.target.closest('[data-share]').dataset.share); await navigator.clipboard.writeText(url.href); notify('¡Enlace copiado para compartir!'); }
-    catch { notify('Copia el enlace desde la barra del navegador para compartir.'); }
+    try { await openShare(event.target.closest('[data-share]').dataset.share); }
+    catch (error) { notify(error.message); }
   }
 });
 
@@ -678,9 +760,36 @@ document.addEventListener('input', event => {
     clearTimeout(searchTimer);
     searchTimer = setTimeout(() => searchPosts(searchTerm.trim()), 250);
   }
+  if (event.target.id === 'globalSearch') {
+    discoveryQuery = event.target.value;
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => searchDiscovery(discoveryQuery.trim()), 250);
+  }
+});
+
+document.addEventListener('change', event => {
+  if (event.target.matches('#shareForm input[name="recipient"]')) {
+    const submit = document.querySelector('#shareForm button[type="submit"]');
+    if (submit) submit.disabled = !document.querySelector('#shareForm input[name="recipient"]:checked');
+  }
 });
 
 document.addEventListener('submit', async event => {
+  if (event.target.id === 'shareForm') {
+    event.preventDefault();
+    const form = event.target;
+    const recipients = [...form.querySelectorAll('input[name="recipient"]:checked')].map(input => input.value);
+    if (!recipients.length) return;
+    const button = form.querySelector('button[type="submit"]');
+    button.disabled = true;
+    try {
+      const result = await api(`/api/posts/${encodeURIComponent(form.dataset.post)}/shares`, { method: 'POST', body: { recipient_ids: recipients } });
+      document.querySelector('#modalBackdrop')?.remove();
+      await refreshNotifications();
+      notify(`Publicación compartida con ${result.shared_count} ${result.shared_count === 1 ? 'viajero' : 'viajeros'}.`);
+    } catch (error) { notify(error.message); button.disabled = false; }
+    return;
+  }
   if (event.target.id === 'editPostForm') {
     event.preventDefault();
     const form = event.target;
