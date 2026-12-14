@@ -118,7 +118,7 @@ Escala: prioridad **P0** bloquea seguridad o uso básico; **P1** aporta el núcl
 | 16 | Hecho | Formulario de login con validación. |
 | 17 | Hecho | Perfil propio y público con nombre, avatar, biografía y publicaciones. |
 | 18 | Hecho | Feed con carga por cursor, búsqueda y lazy loading para imágenes. |
-| 19 | Hecho | Formulario valida URL HTTPS o archivo PNG/JPG/WebP, previsualiza y confirma antes de guardar. |
+| 19 | Hecho | Formulario valida URL HTTPS o archivo PNG/JPG/WebP, previsualiza y confirma antes de guardar; país y ciudad tienen sugerencias relacionadas en crear y editar. |
 | 20 | Hecho | Modal de lectura y creación de comentarios. |
 | 21 | Hecho como prototipo y configuración base | Servidor Python HTTP local y contenedor listo para proxy TLS; aún falta elegir hosting y configurar el dominio. |
 | 22 | Hecho | `sqlite3`, conexión por solicitud, inicialización desde SQL. |

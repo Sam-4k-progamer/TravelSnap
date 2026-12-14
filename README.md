@@ -28,6 +28,7 @@ Somos **Samuel Arias, Santiago Mejía, Juan Sebastián Molina y Andrés Velásqu
 - La HU20 agrega una bandeja de notificaciones dentro de la aplicación para nuevos seguidores, likes y comentarios en publicaciones propias. El contador se actualiza mientras la sesión está activa; no envía correos ni notificaciones push del navegador.
 - Dejamos el esquema de la base en SQL y dibujamos el modelo entidad-relación.
 - El feed prioriza las publicaciones de viajeros seguidos y permite cargar más resultados por páginas.
+- En los formularios de crear y editar publicaciones, el país sugiere países disponibles y las ciudades sugeridas cambian según el país elegido; también se puede escribir un lugar que no esté en la lista.
 - Cada publicación tiene una vista de detalle con URL compartible, autor, destino, likes y comentarios.
 - Añadimos un panel de administración con permisos de servidor para moderar publicaciones, comentarios y cuentas.
 - Preparamos Docker Compose con volúmenes, healthcheck, logs rotativos y respaldos diarios verificados.
