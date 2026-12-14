@@ -10,6 +10,56 @@ const destinationCards = [
   ['Valle de Cocora', 'Colombia', 'photo-1516026672322-bc52d61a55d5'],
   ['Santorini', 'Grecia', 'photo-1533105079780-92b9be482077']
 ];
+const destinationCities = {
+  'Alemania': ['Berlín', 'Múnich', 'Hamburgo', 'Colonia', 'Fráncfort'],
+  'Argentina': ['Buenos Aires', 'Mendoza', 'Córdoba', 'Bariloche', 'Ushuaia'],
+  'Australia': ['Sídney', 'Melbourne', 'Brisbane', 'Perth', 'Adelaida'],
+  'Austria': ['Viena', 'Salzburgo', 'Innsbruck', 'Graz'],
+  'Bélgica': ['Bruselas', 'Brujas', 'Gante', 'Amberes'],
+  'Bolivia': ['La Paz', 'Sucre', 'Santa Cruz de la Sierra', 'Uyuni'],
+  'Brasil': ['Río de Janeiro', 'São Paulo', 'Salvador', 'Brasilia', 'Foz de Iguazú'],
+  'Canadá': ['Toronto', 'Vancouver', 'Montreal', 'Quebec', 'Ottawa'],
+  'Chile': ['Santiago', 'Valparaíso', 'San Pedro de Atacama', 'Puerto Varas', 'Punta Arenas'],
+  'China': ['Pekín', 'Shanghái', 'Xi’an', 'Chengdu', 'Hong Kong'],
+  'Colombia': ['Bogotá', 'Medellín', 'Cali', 'Cartagena', 'Santa Marta', 'Barranquilla', 'San Andrés', 'Bucaramanga', 'Pereira'],
+  'Corea del Sur': ['Seúl', 'Busan', 'Incheon', 'Gyeongju', 'Jeju'],
+  'Costa Rica': ['San José', 'La Fortuna', 'Monteverde', 'Tamarindo', 'Puerto Viejo'],
+  'Cuba': ['La Habana', 'Varadero', 'Trinidad', 'Santiago de Cuba'],
+  'Egipto': ['El Cairo', 'Alejandría', 'Luxor', 'Asuán', 'Giza'],
+  'Emiratos Árabes Unidos': ['Dubái', 'Abu Dabi', 'Sharjah'],
+  'Ecuador': ['Quito', 'Guayaquil', 'Cuenca', 'Baños', 'Galápagos'],
+  'España': ['Madrid', 'Barcelona', 'Sevilla', 'Valencia', 'Granada', 'Málaga', 'Bilbao'],
+  'Estados Unidos': ['Nueva York', 'Los Ángeles', 'Miami', 'San Francisco', 'Chicago', 'Las Vegas', 'Washington'],
+  'Francia': ['París', 'Lyon', 'Niza', 'Marsella', 'Burdeos', 'Estrasburgo'],
+  'Grecia': ['Atenas', 'Santorini', 'Míkonos', 'Creta', 'Tesalónica'],
+  'India': ['Nueva Delhi', 'Jaipur', 'Agra', 'Mumbai', 'Varanasi'],
+  'Indonesia': ['Bali', 'Yakarta', 'Yogyakarta', 'Lombok', 'Ubud'],
+  'Irlanda': ['Dublín', 'Cork', 'Galway', 'Killarney'],
+  'Islandia': ['Reikiavik', 'Vik', 'Akureyri', 'Selfoss'],
+  'Italia': ['Roma', 'Venecia', 'Florencia', 'Milán', 'Nápoles', 'Bolonia', 'Cinque Terre'],
+  'Japón': ['Tokio', 'Kioto', 'Osaka', 'Hiroshima', 'Sapporo', 'Nara'],
+  'Marruecos': ['Marrakech', 'Fez', 'Casablanca', 'Tánger', 'Chefchaouen'],
+  'México': ['Ciudad de México', 'Cancún', 'Oaxaca', 'Guadalajara', 'Mérida', 'Puebla'],
+  'Noruega': ['Oslo', 'Bergen', 'Tromsø', 'Stavanger'],
+  'Nueva Zelanda': ['Auckland', 'Queenstown', 'Wellington', 'Christchurch', 'Rotorua'],
+  'Países Bajos': ['Ámsterdam', 'Róterdam', 'La Haya', 'Utrecht'],
+  'Panamá': ['Ciudad de Panamá', 'Bocas del Toro', 'Boquete', 'Colón'],
+  'Perú': ['Lima', 'Cusco', 'Arequipa', 'Iquitos', 'Machu Picchu'],
+  'Portugal': ['Lisboa', 'Oporto', 'Sintra', 'Faro', 'Coímbra'],
+  'Reino Unido': ['Londres', 'Edimburgo', 'Manchester', 'Liverpool', 'Oxford'],
+  'República Dominicana': ['Santo Domingo', 'Punta Cana', 'Puerto Plata', 'Samaná'],
+  'Sudáfrica': ['Ciudad del Cabo', 'Johannesburgo', 'Durban', 'Pretoria'],
+  'Suecia': ['Estocolmo', 'Gotemburgo', 'Malmö', 'Uppsala'],
+  'Suiza': ['Zúrich', 'Ginebra', 'Lucerna', 'Interlaken', 'Berna'],
+  'Tailandia': ['Bangkok', 'Chiang Mai', 'Phuket', 'Krabi', 'Pattaya'],
+  'Turquía': ['Estambul', 'Capadocia', 'Antalya', 'Esmirna', 'Ankara'],
+  'Uruguay': ['Montevideo', 'Punta del Este', 'Colonia del Sacramento', 'Piriápolis'],
+  'Venezuela': ['Caracas', 'Mérida', 'Margarita', 'Maracaibo', 'Canaima']
+};
+const normalizePlace = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('es');
+const countryCodes = 'AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW'.split(' ');
+const countryDisplayNames = typeof Intl.DisplayNames === 'function' ? new Intl.DisplayNames(['es'], { type: 'region' }) : null;
+const countryNames = (countryDisplayNames ? countryCodes.map(code => countryDisplayNames.of(code)).filter(name => name && !countryCodes.includes(name)) : Object.keys(destinationCities)).sort((a, b) => a.localeCompare(b, 'es'));
 
 const app = document.querySelector('#app');
 let user = null;
@@ -179,7 +229,8 @@ function openEditProfile() {
 function openEditPost(postId, source = posts) {
   const post = source.find(item => item.id === postId && (item.owner === 'me' || user.role === 'admin'));
   if (!post) return;
-  document.body.insertAdjacentHTML('beforeend', `<div class="modal-backdrop" id="modalBackdrop"><section class="modal compose-modal" role="dialog" aria-modal="true" aria-labelledby="editPostTitle"><button class="modal-close" data-close aria-label="Cerrar">×</button><span class="eyebrow">Tu historia</span><h2 id="editPostTitle">Editar publicación</h2><form id="editPostForm" data-post="${esc(post.id)}"><label class="field"><span>URL HTTPS o ruta de la fotografía</span><input name="image" type="text" required maxlength="2048" value="${esc(post.image)}"></label><label class="field"><span>O reemplaza la foto (PNG, JPG o WebP, hasta 5 MB)</span><input name="image_file" type="file" accept="image/png,image/jpeg,image/webp"></label><label class="field"><span>Título</span><input name="title" required maxlength="90" value="${esc(post.title)}"></label><label class="field"><span>Descripción</span><textarea name="description" required maxlength="300">${esc(post.description)}</textarea></label><div class="post-place-fields"><label class="field"><span>Ciudad</span><input name="city" required maxlength="80" value="${esc(post.city)}"></label><label class="field"><span>País</span><input name="country" required maxlength="80" value="${esc(post.country)}"></label></div><div class="form-error" id="editPostError" role="alert"></div><button class="btn" type="submit">Guardar cambios</button></form></section></div>`);
+  document.body.insertAdjacentHTML('beforeend', `<div class="modal-backdrop" id="modalBackdrop"><section class="modal compose-modal" role="dialog" aria-modal="true" aria-labelledby="editPostTitle"><button class="modal-close" data-close aria-label="Cerrar">×</button><span class="eyebrow">Tu historia</span><h2 id="editPostTitle">Editar publicación</h2><form id="editPostForm" data-post="${esc(post.id)}"><label class="field"><span>URL HTTPS o ruta de la fotografía</span><input name="image" type="text" required maxlength="2048" value="${esc(post.image)}"></label><label class="field"><span>O reemplaza la foto (PNG, JPG o WebP, hasta 5 MB)</span><input name="image_file" type="file" accept="image/png,image/jpeg,image/webp"></label><label class="field"><span>Título</span><input name="title" required maxlength="90" value="${esc(post.title)}"></label><label class="field"><span>Descripción</span><textarea name="description" required maxlength="300">${esc(post.description)}</textarea></label><div class="post-place-fields"><label class="field"><span>País</span><input name="country" list="countrySuggestions" autocomplete="off" required maxlength="80" value="${esc(post.country)}"><datalist id="countrySuggestions"></datalist></label><label class="field"><span>Ciudad</span><input name="city" list="citySuggestions" autocomplete="off" required maxlength="80" value="${esc(post.city)}"><datalist id="citySuggestions"></datalist><small class="field-hint">Las sugerencias corresponden al país seleccionado. También puedes escribir otra ciudad.</small></label></div><div class="form-error" id="editPostError" role="alert"></div><button class="btn" type="submit">Guardar cambios</button></form></section></div>`);
+  setupPlaceSuggestions(document.querySelector('#editPostForm'));
 }
 
 async function loadAppData() {
@@ -273,8 +324,8 @@ function openCompose() {
             <textarea name="description" placeholder="Comparte un recuerdo o consejo…" required maxlength="300"></textarea>
           </label>
           <div class="post-place-fields">
-            <label class="field"><span>Ciudad</span><input name="city" placeholder="Ciudad" required maxlength="80"></label>
-            <label class="field"><span>País</span><input name="country" placeholder="País" required maxlength="80"></label>
+            <label class="field"><span>País</span><input name="country" list="countrySuggestions" placeholder="Escribe para buscar un país" autocomplete="off" required maxlength="80"><datalist id="countrySuggestions"></datalist></label>
+            <label class="field"><span>Ciudad</span><input name="city" list="citySuggestions" placeholder="Primero elige un país" autocomplete="off" required maxlength="80"><datalist id="citySuggestions"></datalist><small class="field-hint">Las sugerencias corresponden al país seleccionado. También puedes escribir otra ciudad.</small></label>
           </div>
           <div class="form-error" id="postError" role="alert"></div>
           <button class="btn" type="submit" id="reviewPostButton" disabled>Revisar publicación ↗</button>
@@ -283,6 +334,33 @@ function openCompose() {
       </section>
     </div>`);
   setupPostPreview();
+  setupPlaceSuggestions(document.querySelector('#postForm'));
+}
+
+function setupPlaceSuggestions(form) {
+  if (!form) return;
+  const country = form.elements.country;
+  const city = form.elements.city;
+  const countryList = form.querySelector('#countrySuggestions');
+  const cityList = form.querySelector('#citySuggestions');
+  let selectedCountry = normalizePlace(country.value);
+  countryList.innerHTML = countryNames.map(name => `<option value="${esc(name)}"></option>`).join('');
+
+  function updateCitySuggestions() {
+    const canonical = countryNames.find(name => normalizePlace(name) === normalizePlace(country.value));
+    const cities = canonical ? destinationCities[canonical] : [];
+    cityList.innerHTML = cities.map(name => `<option value="${esc(name)}"></option>`).join('');
+    city.placeholder = cities.length ? 'Escribe o elige una ciudad' : 'Escribe una ciudad';
+  }
+
+  updateCitySuggestions();
+  country.addEventListener('input', updateCitySuggestions);
+  country.addEventListener('change', () => {
+    const nextCountry = normalizePlace(country.value);
+    if (nextCountry !== selectedCountry) city.value = '';
+    selectedCountry = nextCountry;
+    updateCitySuggestions();
+  });
 }
 
 function postPayload(form) {
