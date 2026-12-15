@@ -19,6 +19,6 @@ Estas comprobaciones son una revisión técnica básica del prototipo, no una ce
 
 ## Operación en producción
 
-El contenedor corre como usuario sin privilegios, activa cookies `Secure`, registra solicitudes/errores en `logs/travelsnap.log` con rotación y publica `/api/health` para un healthcheck. Define `TRAVELSNAP_ADMIN_EMAIL` y una contraseña única de al menos 16 caracteres. El administrador de demostración no se debe usar en producción.
+El contenedor corre como usuario sin privilegios, activa cookies `Secure`, registra solicitudes/errores en `logs/travelsnap.log` con rotación y publica `/api/health` para un healthcheck. En producción el administrador inicial es opcional: si no se configura, el panel queda desactivado; para habilitarlo, define juntas `TRAVELSNAP_ADMIN_EMAIL` y una contraseña única de al menos 16 caracteres. El administrador de demostración no se debe usar en producción.
 
 El rate limit actual vive en memoria de un solo proceso. Si el hosting ejecuta varias réplicas, el proveedor debe aplicar controles compartidos para login y registro. El proceso escucha HTTP dentro del contenedor y requiere un proxy TLS delante; falta elegir proveedor, configurar dominio y certificado.

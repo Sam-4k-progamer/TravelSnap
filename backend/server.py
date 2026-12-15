@@ -40,9 +40,11 @@ MAX_UPLOAD_BYTES = 5 * 1024 * 1024
 COOKIE_SECURE = os.environ.get("TRAVELSNAP_COOKIE_SECURE", "").lower() in {"1", "true", "yes"} or os.environ.get("TRAVELSNAP_ENV", "").lower() == "production"
 LOGIN_ATTEMPTS: dict[str, list[float]] = {}
 LOGIN_LOCK = threading.Lock()
-# Cuenta administradora inicial (solo se crea si no existe ningún administrador).
-ADMIN_EMAIL = os.environ.get("TRAVELSNAP_ADMIN_EMAIL", "admin@travelsnap.demo").strip().lower()
-ADMIN_PASSWORD = os.environ.get("TRAVELSNAP_ADMIN_PASSWORD", "Admin12345!")
+PRODUCTION = os.environ.get("TRAVELSNAP_ENV", "").lower() == "production"
+# En desarrollo se crea una cuenta demostrativa. En producción, el administrador
+# es opcional y solo se crea cuando ambas credenciales se configuran explícitamente.
+ADMIN_EMAIL = os.environ.get("TRAVELSNAP_ADMIN_EMAIL", "" if PRODUCTION else "admin@travelsnap.demo").strip().lower()
+ADMIN_PASSWORD = os.environ.get("TRAVELSNAP_ADMIN_PASSWORD", "" if PRODUCTION else "Admin12345!")
 
 
 def normalize_search(value: str) -> str:
@@ -92,6 +94,9 @@ def init_db() -> None:
 
 def ensure_admin(db: sqlite3.Connection) -> None:
     if db.execute("SELECT 1 FROM users WHERE role='admin'").fetchone():
+        return
+    if not ADMIN_EMAIL or not ADMIN_PASSWORD:
+        logging.info("No se configuró administrador inicial; el panel de administración queda desactivado.")
         return
     if db.execute("SELECT 1 FROM users WHERE email=?", (ADMIN_EMAIL,)).fetchone():
         print(f"Aviso: {ADMIN_EMAIL} ya es una cuenta normal; define TRAVELSNAP_ADMIN_EMAIL con otro correo.")
@@ -1024,12 +1029,14 @@ class TravelSnapHandler(SimpleHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    if os.environ.get("TRAVELSNAP_ENV", "").lower() == "production":
-        if "TRAVELSNAP_ADMIN_EMAIL" not in os.environ or "TRAVELSNAP_ADMIN_PASSWORD" not in os.environ:
-            raise SystemExit("En producción define TRAVELSNAP_ADMIN_EMAIL y TRAVELSNAP_ADMIN_PASSWORD antes de iniciar.")
-        if ADMIN_EMAIL == "admin@travelsnap.demo" or ADMIN_PASSWORD == "Admin12345!" or len(ADMIN_PASSWORD) < 16:
-            raise SystemExit("Define una contraseña de administrador única de al menos 16 caracteres.")
-    if HOST == "127.0.0.1" and os.environ.get("TRAVELSNAP_ENV", "").lower() == "production":
+    if PRODUCTION:
+        has_admin_email = bool(ADMIN_EMAIL)
+        has_admin_password = bool(ADMIN_PASSWORD)
+        if has_admin_email != has_admin_password:
+            raise SystemExit("Configura TRAVELSNAP_ADMIN_EMAIL y TRAVELSNAP_ADMIN_PASSWORD juntas, o elimina ambas para desactivar el panel.")
+        if has_admin_email and (ADMIN_EMAIL == "admin@travelsnap.demo" or ADMIN_PASSWORD == "Admin12345!" or len(ADMIN_PASSWORD) < 16):
+            raise SystemExit("Define un correo y una contraseña de administrador propios; la contraseña debe tener al menos 16 caracteres.")
+    if HOST == "127.0.0.1" and PRODUCTION:
         raise SystemExit("En producción define TRAVELSNAP_HOST=0.0.0.0.")
     configure_logging()
     init_db()

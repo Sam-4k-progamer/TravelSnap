@@ -120,7 +120,7 @@ El workflow [`publish-ghcr.yml`](.github/workflows/publish-ghcr.yml) construye y
 
 ## Despliegue en Render
 
-El Blueprint [`render.yaml`](render.yaml) configura el contenedor Docker, despliegues automáticos después de que pasen los checks y la ruta de salud `/api/health`. Para crearlo, conecta el repositorio en Render y selecciona **New → Blueprint**. En el primer despliegue Render pedirá `TRAVELSNAP_ADMIN_EMAIL` y `TRAVELSNAP_ADMIN_PASSWORD`; usa una contraseña nueva y fuerte.
+El Blueprint [`render.yaml`](render.yaml) configura el contenedor Docker, despliegues automáticos después de que pasen los checks y la ruta de salud `/api/health`. Para crearlo, conecta el repositorio en Render y selecciona **New → Blueprint**. Si quieres habilitar el panel de administración, configura `TRAVELSNAP_ADMIN_EMAIL` y `TRAVELSNAP_ADMIN_PASSWORD` con valores propios; ambas variables son opcionales y deben configurarse juntas.
 
 TravelSnap guarda su base SQLite y fotografías en disco local. El Blueprint reserva un disco persistente de 1 GB montado en `/app/data`, que requiere un servicio y almacenamiento de pago en Render; ese disco permite conservar los datos entre reinicios y despliegues. Mantiene una instancia para evitar escrituras concurrentes de SQLite. Revisa el precio mostrado por Render antes de crear el servicio.
 
@@ -224,4 +224,4 @@ Usamos `main` para la versión estable y `develop` para integrar el trabajo del 
 
 Inicia sesión desde el formulario normal con `admin@travelsnap.demo` y la contraseña `Admin12345!`. El panel permite editar y eliminar publicaciones, y eliminar comentarios y usuarios.
 
-La cuenta de demostración se crea al arrancar localmente si no existe ningún administrador. En producción se exigen `TRAVELSNAP_ADMIN_EMAIL` y una contraseña única de al menos 16 caracteres; usa los valores del `.env` privado y nunca la cuenta de demostración.
+La cuenta de demostración se crea al arrancar localmente si no existe ningún administrador. En producción el panel de administración queda desactivado si no defines las credenciales. Si lo habilitas, configura juntas `TRAVELSNAP_ADMIN_EMAIL` y `TRAVELSNAP_ADMIN_PASSWORD` con una contraseña única de al menos 16 caracteres; nunca uses la cuenta de demostración.
