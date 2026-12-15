@@ -23,7 +23,8 @@ Somos **Samuel Arias, Santiago Mejía, Juan Sebastián Molina y Andrés Velásqu
 - En **Mi perfil** se pueden editar nombre visible, biografía y foto. Los perfiles públicos muestran esos datos y las publicaciones recientes.
 - El perfil ahora presenta el total de publicaciones, seguidores y cuentas seguidas. Cada persona puede editar una descripción de hasta 500 caracteres, que también aparece en su perfil público.
 - **Compartir** copia el enlace o envía una publicación dentro de TravelSnap a cuentas seguidas; el envío queda visible en la conversación de **Chats** y también en notificaciones.
-- La sección **Chats** permite conversar en privado con cuentas de la comunidad, consultar mensajes recibidos y abrir desde el chat las publicaciones que nos comparten.
+- La sección **Chats** permite conversar en privado con otros viajeros, consultar mensajes recibidos y abrir desde el chat las publicaciones que nos comparten.
+- En los perfiles públicos se puede seguir/dejar de seguir a la persona o abrir un mensaje privado.
 - Los nombres de **Viajeros para seguir** abren el perfil público de cada persona.
 - Desde **Buscar** se puede explorar por tendencias de destinos, usuarios, fotos y videos. Los videos aparecen como una categoría informativa porque aún no se pueden publicar en TravelSnap.
 - En la HU15 se pueden buscar por ciudad, país, título o descripción desde la API, sin distinguir mayúsculas ni tildes. También hay opción para limpiar la búsqueda y un mensaje cuando no hay resultados.
