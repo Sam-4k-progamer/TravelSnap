@@ -126,3 +126,16 @@
 
 .profile-stat-button{display:grid;justify-items:center;gap:3px;min-width:70px;padding:2px 5px;border:0;border-radius:5px;background:transparent;color:inherit;cursor:pointer}.profile-stat-button:hover{background:color-mix(in srgb,var(--green) 10%,transparent)}.profile-stat-button strong{font-size:17px}.profile-stat-button span{font-size:11px;color:var(--muted)}.network-modal{width:min(480px,100%);max-height:min(620px,calc(100vh - 40px));display:flex;flex-direction:column}.network-list{overflow:auto;margin-top:7px}.network-person{width:100%;display:flex;align-items:center;gap:12px;padding:11px 5px;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--ink);text-align:left}.network-person:hover{background:color-mix(in srgb,var(--green) 8%,transparent)}.network-person>span:nth-of-type(1){display:grid;gap:4px;flex:1}.network-person small,.network-open,.network-empty{color:var(--muted);font-size:11px}.network-open{font-weight:600}.network-empty{padding:14px 4px;font-size:13px}
 @media(max-width:680px){.profile-stat-button{min-width:0}.network-modal{padding:29px 20px}}
+
+
+/* Contraste explícito de la bandeja de notificaciones en tema oscuro. */
+:root[data-theme="dark"] .notification-trigger{background:#202b26;border-color:#46574c;color:#f0f5f1;opacity:1}
+:root[data-theme="dark"] .notification-trigger:hover{background:#2b3a31;border-color:#6b8874;color:#fff}
+:root[data-theme="dark"] .notification-panel{background:#202b26;border-color:#46574c;color:#f0f5f1}
+:root[data-theme="dark"] .notification-panel-head,:root[data-theme="dark"] .notification-panel-head strong{color:#f0f5f1;opacity:1}
+:root[data-theme="dark"] .notification-panel-head button{color:#b5e0c5;opacity:1}
+:root[data-theme="dark"] .notification-item,:root[data-theme="dark"] .notification-item strong,:root[data-theme="dark"] .notification-copy strong{color:#edf3ef;opacity:1}
+:root[data-theme="dark"] .notification-copy small,:root[data-theme="dark"] .notification-hint,:root[data-theme="dark"] .notification-empty{color:#c1cec5;opacity:1}
+:root[data-theme="dark"] .notification-hint{background:#26332c}
+:root[data-theme="dark"] .notification-item.unread{background:#304136}
+:root[data-theme="dark"] .notification-item:hover{background:#35463a}
