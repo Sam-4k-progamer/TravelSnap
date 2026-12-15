@@ -187,16 +187,9 @@ function renderLanding() {
   <footer class="landing-footer"><span>© 2026 TravelSnap · Hecho para quienes siempre quieren ir más allá.</span><span>Tu próxima historia empieza con una foto. ✳</span></footer></div>`;
 }
 
-function postCarousel(post, detail = false) {
-  const images = Array.isArray(post.images) && post.images.length ? post.images : [post.image];
-  const imageClass = detail ? 'detail-image' : 'post-image';
-  const controls = images.length > 1 ? `<button type="button" class="post-carousel-arrow previous" data-carousel-step="-1" aria-label="Imagen anterior">‹</button><span class="post-carousel-count" data-carousel-count>1 / ${images.length}</span><button type="button" class="post-carousel-arrow next" data-carousel-step="1" aria-label="Imagen siguiente">›</button>` : '';
-  return `<div class="post-image-wrap post-carousel ${detail ? 'detail-carousel' : ''}" data-post-carousel data-images="${esc(JSON.stringify(images))}" data-index="0"><img class="${imageClass}" data-carousel-image src="${esc(images[0] || post.image)}" alt="${esc(post.title)}" loading="lazy">${controls}${detail ? '' : `<span class="post-location">⌖ &nbsp;${esc(post.city)}, ${esc(post.country)}</span>`}</div>`;
-}
-
 function postCard(post) {
   return `<article class="post-card" data-post-id="${esc(post.id)}"><div class="post-top">${avatar(post.avatar, post.name)}<div><button class="post-author link-button" data-open-profile="${esc(post.handle)}">${esc(post.name)}</button><div class="post-meta">@${esc(post.handle)} · ${esc(post.date)}</div></div>${post.owner === 'me' ? `<button class="post-delete" data-edit-post="${esc(post.id)}" aria-label="Editar publicación">Editar</button><button class="post-delete" data-delete="${esc(post.id)}" aria-label="Eliminar publicación" title="Eliminar publicación">Eliminar</button>` : ''}</div>
-  ${postCarousel(post)}
+  <div class="post-image-wrap"><img class="post-image" src="${esc(post.image)}" alt="${esc(post.title)}" loading="lazy"><span class="post-location">⌖ &nbsp;${esc(post.city)}, ${esc(post.country)}</span></div>
   <div class="post-content"><h2 class="post-title"><button class="link-button title-link" data-open-post="${esc(post.id)}">${esc(post.title)}</button></h2><p class="post-description">${esc(post.description)}</p><div class="post-actions"><button class="action ${post.liked ? 'liked' : ''}" data-like="${esc(post.id)}">${post.liked ? '♥' : '♡'} &nbsp;${post.likes} me gusta</button><button class="action" data-comments="${esc(post.id)}">◯ &nbsp; Comentar (${Number(post.comment_count || 0)})</button><button class="action right" data-share="${esc(post.id)}">↗ &nbsp; Compartir</button></div></div></article>`;
 }
 
@@ -450,7 +443,7 @@ function openCompose() {
           <label class="field"><span>URL de fotografía HTTPS</span>
             <input name="image" type="url" placeholder="https://…" value="https://images.unsplash.com/photo-1476514525535-07fb3b4ae5f1?auto=format&fit=crop&w=1200&q=85">
           </label>
-          <label class="field"><span>O sube hasta 5 fotos (PNG, JPG o WebP, máximo 5 MB cada una)</span><input name="image_files" type="file" accept="image/png,image/jpeg,image/webp" multiple></label>
+          <label class="field"><span>O sube una foto (PNG, JPG o WebP, hasta 5 MB)</span><input name="image_file" type="file" accept="image/png,image/jpeg,image/webp"></label>
           <div id="postPreview" class="post-preview" hidden>
             <img id="postPreviewImage" alt="Vista previa de la fotografía que se va a publicar">
           </div>
@@ -510,7 +503,7 @@ function postPayload(form) {
 function setupPostPreview() {
   const form = document.querySelector('#postForm');
   const input = form.elements.image;
-  const fileInput = form.elements.image_files;
+  const fileInput = form.elements.image_file;
   const preview = document.querySelector('#postPreview');
   const previewImage = document.querySelector('#postPreviewImage');
   const status = document.querySelector('#postPreviewStatus');
@@ -578,19 +571,19 @@ function setupPostPreview() {
     ++requestId;
     clearTimeout(debounceTimer);
     clearTimeout(imageTimer);
-    const files = [...fileInput.files];
-    if (!files.length) return verifyImage();
+    const file = fileInput.files[0];
+    if (!file) return verifyImage();
     input.value = '';
-    if (files.length > 5 || files.some(file => !['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024)) {
-      resetPreview('Elige hasta 5 imágenes PNG, JPG o WebP de máximo 5 MB cada una.', true);
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024) {
+      resetPreview('Elige una imagen PNG, JPG o WebP de hasta 5 MB.', true);
       fileInput.value = '';
       return;
     }
-    previewImage.src = URL.createObjectURL(files[0]);
+    previewImage.src = URL.createObjectURL(file);
     preview.hidden = false;
     form.dataset.verifiedUrl = 'upload';
     reviewButton.disabled = false;
-    status.textContent = `${files.length} ${files.length === 1 ? 'foto lista' : 'fotos listas'} para subir. Confirma para guardarlas en TravelSnap.`;
+    status.textContent = 'Foto lista para subir. Confirma para guardarla en TravelSnap.';
     status.classList.remove('preview-error');
   });
   verifyImage();
@@ -634,7 +627,7 @@ async function openPostDetail(postId, pushUrl = true) {
     history.pushState({ postId }, '', url);
   }
   const commentForm = user ? `<form id="commentForm" data-post="${esc(post.id)}"><input type="hidden" name="request_key" value="${newRequestKey()}"><label class="field"><span>Escribe un comentario</span><textarea name="body" maxlength="1000" required></textarea></label><div class="form-error" id="commentError"></div><button class="btn" type="submit">Publicar comentario</button></form>` : '<p>Inicia sesión para comentar o dar me gusta.</p>';
-  document.body.insertAdjacentHTML('beforeend', `<div class="modal-backdrop" id="modalBackdrop" data-post-detail><section class="modal post-detail-modal" role="dialog" aria-modal="true" aria-labelledby="detailTitle"><button class="modal-close" data-close aria-label="Cerrar">×</button><span class="eyebrow">Historia de viaje</span><h2 id="detailTitle">${esc(post.title)}</h2><button class="post-author link-button" data-open-profile="${esc(post.handle)}">${esc(post.name)} · @${esc(post.handle)}</button>${postCarousel(post, true)}<p class="post-location-text">${esc(post.city)}, ${esc(post.country)}</p><p>${esc(post.description)}</p><div class="post-actions"><button class="action ${post.liked ? 'liked' : ''}" data-like="${esc(post.id)}">${post.liked ? '♥' : '♡'} ${post.likes} me gusta</button><span data-comments-count="${esc(post.id)}">${data.comment_count} comentarios</span></div><h3>Conversación</h3><div class="comment-list" id="commentList"></div>${commentForm}</section></div>`);
+  document.body.insertAdjacentHTML('beforeend', `<div class="modal-backdrop" id="modalBackdrop" data-post-detail><section class="modal post-detail-modal" role="dialog" aria-modal="true" aria-labelledby="detailTitle"><button class="modal-close" data-close aria-label="Cerrar">×</button><span class="eyebrow">Historia de viaje</span><h2 id="detailTitle">${esc(post.title)}</h2><button class="post-author link-button" data-open-profile="${esc(post.handle)}">${esc(post.name)} · @${esc(post.handle)}</button><img class="detail-image" src="${esc(post.image)}" alt="${esc(post.title)}"><p class="post-location-text">${esc(post.city)}, ${esc(post.country)}</p><p>${esc(post.description)}</p><div class="post-actions"><button class="action ${post.liked ? 'liked' : ''}" data-like="${esc(post.id)}">${post.liked ? '♥' : '♡'} ${post.likes} me gusta</button><span data-comments-count="${esc(post.id)}">${data.comment_count} comentarios</span></div><h3>Conversación</h3><div class="comment-list" id="commentList"></div>${commentForm}</section></div>`);
   await loadComments(post.id);
 }
 
@@ -654,19 +647,6 @@ function setSlide(index) {
 }
 
 document.addEventListener('click', async event => {
-  const carouselStep = event.target.closest('[data-carousel-step]');
-  if (carouselStep) {
-    const carousel = carouselStep.closest('[data-post-carousel]');
-    const images = JSON.parse(carousel.dataset.images || '[]');
-    if (images.length > 1) {
-      const index = (Number(carousel.dataset.index || 0) + Number(carouselStep.dataset.carouselStep) + images.length) % images.length;
-      carousel.dataset.index = index;
-      const image = carousel.querySelector('[data-carousel-image]');
-      image.src = images[index];
-      carousel.querySelector('[data-carousel-count]').textContent = `${index + 1} / ${images.length}`;
-    }
-    return;
-  }
   const themeButton = event.target.closest('[data-theme-toggle]');
   if (themeButton) {
     setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
@@ -800,17 +780,17 @@ document.addEventListener('click', async event => {
   if (confirmPost) {
     const form = document.querySelector('#postForm');
     const payload = postPayload(form);
-    const imageFiles = [...form.elements.image_files.files];
+    const imageFile = form.elements.image_file.files[0];
     const reviewError = document.querySelector('#postReviewError');
-    if (imageFiles.length ? form.dataset.verifiedUrl !== 'upload' : form.dataset.verifiedUrl !== payload.image) {
+    if (imageFile ? form.dataset.verifiedUrl !== 'upload' : form.dataset.verifiedUrl !== payload.image) {
       reviewError.textContent = 'La imagen cambió. Vuelve al formulario y comprueba la vista previa.';
       return;
     }
     confirmPost.disabled = true;
     try {
       const submittedPayload = { ...payload };
-      if (imageFiles.length) {
-        submittedPayload.images_data = await Promise.all(imageFiles.map(readFileAsDataUrl));
+      if (imageFile) {
+        submittedPayload.image_data = await readFileAsDataUrl(imageFile);
         submittedPayload.image = '';
       }
       await api('/api/posts', { method: 'POST', body: submittedPayload });
@@ -887,24 +867,6 @@ document.addEventListener('click', async event => {
     catch (error) { notify(error.message); }
   }
 });
-
-document.addEventListener('touchstart', event => {
-  const carousel = event.target.closest('[data-post-carousel]');
-  if (carousel && event.touches.length === 1) carousel.dataset.touchStartX = event.touches[0].clientX;
-}, { passive: true });
-
-document.addEventListener('touchend', event => {
-  const carousel = event.target.closest('[data-post-carousel]');
-  if (!carousel || !carousel.dataset.touchStartX || !event.changedTouches.length) return;
-  const delta = event.changedTouches[0].clientX - Number(carousel.dataset.touchStartX);
-  delete carousel.dataset.touchStartX;
-  const images = JSON.parse(carousel.dataset.images || '[]');
-  if (images.length < 2 || Math.abs(delta) < 40) return;
-  const index = (Number(carousel.dataset.index || 0) + (delta < 0 ? 1 : -1) + images.length) % images.length;
-  carousel.dataset.index = index;
-  carousel.querySelector('[data-carousel-image]').src = images[index];
-  carousel.querySelector('[data-carousel-count]').textContent = `${index + 1} / ${images.length}`;
-}, { passive: true });
 
 document.addEventListener('input', event => {
   if (event.target.id === 'feedSearch') {
@@ -1043,8 +1005,8 @@ document.addEventListener('submit', async event => {
     const payload = postPayload(form);
     const errorTarget = document.querySelector('#postError');
     errorTarget.textContent = '';
-    const selectedFiles = [...form.elements.image_files.files];
-    if (selectedFiles.length ? form.dataset.verifiedUrl !== 'upload' : (!payload.image || form.dataset.verifiedUrl !== payload.image)) {
+    const selectedFile = form.elements.image_file.files[0];
+    if (selectedFile ? form.dataset.verifiedUrl !== 'upload' : (!payload.image || form.dataset.verifiedUrl !== payload.image)) {
       errorTarget.textContent = 'Primero debes cargar correctamente la vista previa de la imagen.';
       return;
     }
