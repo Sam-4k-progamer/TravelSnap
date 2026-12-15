@@ -38,8 +38,13 @@ Somos **Samuel Arias, Santiago Mejía, Juan Sebastián Molina y Andrés Velásqu
 - Cada publicación tiene una vista de detalle con URL compartible, autor, destino, likes y comentarios.
 - Añadimos un panel de administración con permisos de servidor para moderar publicaciones, comentarios y cuentas.
 - Preparamos Docker Compose con volúmenes, healthcheck, logs rotativos y respaldos diarios verificados.
+- El flujo de GitHub Actions ejecuta las pruebas, verifica sintaxis, valida Python con Ruff y JavaScript con ESLint, y revisa la construcción de Docker.
+- Al integrar cambios en `main`, GitHub Actions construye la imagen y la publica en GitHub Container Registry (GHCR).
+- `render.yaml` describe el servicio de producción con comprobación de salud y disco persistente para SQLite y las fotografías.
 
 TravelSnap es nuestro prototipo académico. En las secciones siguientes dejamos el estado actual y los próximos pasos del proyecto.
+
+El tablero público para seguir el backlog, prioridades y estado de las issues está en [GitHub Projects](https://github.com/users/Sam-4k-progamer/projects/5). Su organización y reglas están documentadas en [`docs/PROJECT_BOARD.md`](docs/PROJECT_BOARD.md).
 
 ## Estructura actual
 
@@ -105,7 +110,21 @@ Luego abre <http://localhost:8000>. Para detener el servidor, usa `Ctrl+C` en la
 
 Para generar respaldos verificados de la base y de las fotos ejecuta `python backend/backup_database.py`. Las instrucciones de recuperación y mantenimiento están en [`docs/MANTENIMIENTO.md`](docs/MANTENIMIENTO.md); datos, imágenes, logs y copias se excluyen de Git.
 
-## Preparar despliegue con Docker
+## Desarrollo con Docker en Linux o WSL
+
+Sigue [`docs/ENTORNO_DOCKER_WSL.md`](docs/ENTORNO_DOCKER_WSL.md) para instalar o conectar Docker, configurar las variables locales e iniciar TravelSnap con Compose en modo desarrollo.
+
+## Imagen de contenedor en GHCR
+
+El workflow [`publish-ghcr.yml`](.github/workflows/publish-ghcr.yml) construye y publica `ghcr.io/sam-4k-progamer/travelsnap` al integrar cambios en `main` y al crear una etiqueta `v*`. Usa `GITHUB_TOKEN`; no guardamos credenciales de Docker Hub ni tokens personales en el repositorio. La primera publicación puede quedar privada: para que el profesor la descargue sin iniciar sesión, cambia la visibilidad del paquete a **Public** en la configuración de Packages de GitHub.
+
+## Despliegue en Render
+
+El Blueprint [`render.yaml`](render.yaml) configura el contenedor Docker, despliegues automáticos después de que pasen los checks y la ruta de salud `/api/health`. Para crearlo, conecta el repositorio en Render y selecciona **New → Blueprint**. En el primer despliegue Render pedirá `TRAVELSNAP_ADMIN_EMAIL` y `TRAVELSNAP_ADMIN_PASSWORD`; usa una contraseña nueva y fuerte.
+
+TravelSnap guarda su base SQLite y fotografías en disco local. El Blueprint reserva un disco persistente de 1 GB montado en `/app/data`, que requiere un servicio y almacenamiento de pago en Render; ese disco permite conservar los datos entre reinicios y despliegues. Mantiene una instancia para evitar escrituras concurrentes de SQLite. Revisa el precio mostrado por Render antes de crear el servicio.
+
+## Docker Compose para producción autogestionada
 
 La configuración inicial está en `Dockerfile` y `compose.yaml`. Copia `.env.example` como `.env`, cambia el correo y crea una contraseña administrativa aleatoria de al menos 16 caracteres; no subas `.env` al repositorio. Luego ejecuta `docker compose up --build -d`. Compose conserva datos, fotos, logs y respaldos en volúmenes y crea respaldos diarios verificados.
 

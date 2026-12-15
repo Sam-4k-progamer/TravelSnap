@@ -1,12 +1,12 @@
 """Crea una copia consistente de la base de datos SQLite local."""
 
-from datetime import datetime
-from contextlib import closing
-from pathlib import Path
 import os
 import sqlite3
 import sys
 import zipfile
+from contextlib import closing
+from datetime import datetime
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SOURCE = Path(os.environ.get("TRAVELSNAP_DB_PATH", ROOT / "data" / "travelsnap.sqlite3"))
