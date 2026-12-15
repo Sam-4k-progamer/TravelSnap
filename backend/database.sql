@@ -40,6 +40,16 @@ CREATE INDEX IF NOT EXISTS posts_created ON posts(created_at DESC);
 CREATE INDEX IF NOT EXISTS posts_feed_cursor ON posts(created_at DESC,id DESC);
 CREATE INDEX IF NOT EXISTS posts_by_user_cursor ON posts(user_id,created_at DESC,id DESC);
 
+-- La primera imagen permanece en posts.image_url; aquí van las fotos adicionales.
+CREATE TABLE IF NOT EXISTS post_images (
+    id TEXT PRIMARY KEY,
+    post_id TEXT NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+    position INTEGER NOT NULL CHECK (position >= 2 AND position <= 5),
+    image_url TEXT NOT NULL,
+    UNIQUE(post_id, position)
+);
+CREATE INDEX IF NOT EXISTS post_images_by_post ON post_images(post_id,position);
+
 CREATE TABLE IF NOT EXISTS likes (
     user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     post_id TEXT NOT NULL REFERENCES posts(id) ON DELETE CASCADE,

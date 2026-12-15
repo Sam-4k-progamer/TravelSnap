@@ -16,7 +16,8 @@ Somos **Samuel Arias, Santiago Mejía, Juan Sebastián Molina y Andrés Velásqu
 - El registro, el inicio de sesión y el cierre de sesión usan la API del servidor.
 - Las cuentas se guardan en SQLite y las contraseñas se almacenan con PBKDF2-HMAC-SHA256.
 - El feed muestra publicaciones con foto, autor y datos del destino.
-- Se pueden crear publicaciones con una URL HTTPS o subir una imagen PNG, JPG o WebP de hasta 5 MB; también dar y quitar likes, seguir viajeros y eliminar publicaciones propias.
+- Se pueden crear publicaciones con una URL HTTPS o subir hasta cinco imágenes PNG, JPG o WebP de máximo 5 MB cada una; las fotos se pueden recorrer con botones o deslizando, y se muestran completas sin recorte.
+- El feed indica cuántos comentarios tiene cada publicación y actualiza el contador al agregar uno. Las notificaciones muestran el avatar del viajero sin deformarlo.
 - Quien publicó una historia puede editar su foto, título, descripción y destino; el servidor valida la sesión y comprueba que sea la publicación propia.
 - Ahora también se pueden leer y publicar comentarios. El servidor valida el texto y lo relaciona con la cuenta y la publicación.
 - En la HU06 implementamos una vista previa para la URL HTTPS: mostramos si la imagen carga, avisamos cuando falla y permitimos revisar la publicación antes de confirmarla.
@@ -55,7 +56,7 @@ Retiramos la copia antigua que estaba dentro de `TravelSnap/`; la raíz del repo
 - **Frontend:** HTML, CSS y JavaScript sin framework.
 - **Servidor y API:** Python usando su biblioteca estándar.
 - **Base de datos:** SQLite. El esquema está en [`backend/database.sql`](backend/database.sql) y los datos locales se crean en `data/travelsnap.sqlite3` al iniciar el servidor.
-- **Fotografías:** URL HTTPS externas o imágenes locales PNG/JPG/WebP de hasta 5 MB, guardadas en `data/uploads/` y fuera de Git. En una publicación a hosting hay que escoger almacenamiento persistente u objeto.
+- **Fotografías:** URL HTTPS externas o hasta cinco imágenes locales PNG/JPG/WebP de 5 MB cada una por publicación, guardadas en `data/uploads/` y fuera de Git. La imagen principal sigue en `posts.image_url`; las adicionales se relacionan en `post_images`. En una publicación a hosting hay que escoger almacenamiento persistente u objeto.
 - **Tipografías:** Google Fonts; se usan como recurso externo.
 
 Las sesiones usan una cookie `HttpOnly` y `SameSite=Strict`, `Secure` al activar producción y controles de Origin en escrituras. El frontend no guarda sesiones, cuentas, likes ni publicaciones en `localStorage`. La base local, las fotos, los respaldos, los logs y `.env` están excluidos de Git.
