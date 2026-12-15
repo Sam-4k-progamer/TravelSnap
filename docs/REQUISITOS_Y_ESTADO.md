@@ -38,6 +38,7 @@ Los roles se persisten en `users.role`. La API verifica tanto la sesión como la
 - **RF-U10:** Buscar tendencias de destinos, usuarios y fotos desde un buscador general. La categoría de videos informa que todavía no hay contenido de video.
 - **RF-U11:** Abrir perfiles públicos, seguir/dejar de seguir a cada viajero y empezar una conversación privada; los envíos de publicaciones deben quedar visibles en la conversación.
 - **RF-U12:** Elegir tema claro u oscuro para toda la interfaz y conservar la preferencia en el navegador.
+- **RF-U13:** Consultar desde el perfil las listas de seguidores y cuentas seguidas, y abrir los perfiles de esas personas.
 
 ### Requisitos funcionales ampliados
 

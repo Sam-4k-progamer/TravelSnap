@@ -25,6 +25,7 @@ Somos **Samuel Arias, Santiago Mejía, Juan Sebastián Molina y Andrés Velásqu
 - **Compartir** copia el enlace o envía una publicación dentro de TravelSnap a cuentas seguidas; el envío queda visible en la conversación de **Chats** y también en notificaciones.
 - La sección **Chats** permite conversar en privado con otros viajeros, consultar mensajes recibidos y abrir desde el chat las publicaciones que nos comparten.
 - En los perfiles públicos se puede seguir/dejar de seguir a la persona o abrir un mensaje privado.
+- Los contadores de seguidores y seguidos se pueden abrir para consultar las cuentas de cada lista y entrar a sus perfiles.
 - La foto de perfil también aparece en el panel lateral de bienvenida. El selector de apariencia permite usar tema claro u oscuro y recuerda la preferencia en ese navegador.
 - Los nombres de **Viajeros para seguir** abren el perfil público de cada persona.
 - Desde **Buscar** se puede explorar por tendencias de destinos, usuarios, fotos y videos. Los videos aparecen como una categoría informativa porque aún no se pueden publicar en TravelSnap.
@@ -71,6 +72,7 @@ Las sesiones usan una cookie `HttpOnly` y `SameSite=Strict`, `Secure` al activar
 | `GET /api/discover?type=trends&q=...` / `type=users` / `type=photos` / `type=videos` | Buscar destinos en tendencia, usuarios y fotos; videos muestra el estado de esa categoría. |
 | `GET /api/posts/{id}` | Consultar una publicación individual. |
 | `GET /api/users/{handle}` | Consultar el perfil público y sus publicaciones recientes. |
+| `GET /api/users/{handle}/followers` / `GET /api/users/{handle}/following` | Consultar las listas de seguidores y cuentas seguidas de un perfil. |
 | `POST /api/posts` | Crear una publicación con URL HTTPS o imagen cargada. |
 | `POST /api/posts/{id}/shares` | Compartir una publicación con cuentas seguidas; genera notificaciones internas. |
 | `GET /api/chats` | Consultar conversaciones de la comunidad y sus mensajes sin leer. |
