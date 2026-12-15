@@ -103,3 +103,22 @@
 :root[data-theme="dark"] .active{background:#304236;color:var(--ink)}
 :root[data-theme="dark"] .photo-tag{background:#202b26;color:var(--ink)}
 @media(max-width:680px){.theme-toggle{padding:7px 8px;font-size:10px}.nav-right{gap:7px}.nav-right .theme-toggle{font-size:9px}}
+
+
+/* Ajustes de contraste para textos que antes heredaban colores oscuros o transparencia. */
+:root[data-theme="dark"] .post-description,:root[data-theme="dark"] .action,:root[data-theme="dark"] .modal-close,:root[data-theme="dark"] .modal>p,:root[data-theme="dark"] .modal-switch,:root[data-theme="dark"] .side-note p,:root[data-theme="dark"] .side-label,:root[data-theme="dark"] .empty-state,:root[data-theme="dark"] .field-hint,:root[data-theme="dark"] .share-empty,:root[data-theme="dark"] .share-person small,:root[data-theme="dark"] .chat-list-empty,:root[data-theme="dark"] .chat-empty,:root[data-theme="dark"] .chat-message-meta,:root[data-theme="dark"] .discovery-search label{color:var(--muted)}
+:root[data-theme="dark"] .post-location{background:#202b26;color:var(--ink)}
+:root[data-theme="dark"] .post-delete{background:#26332c;color:var(--ink);border-color:#45564a}
+:root[data-theme="dark"] .post-actions,:root[data-theme="dark"] .notification-item,:root[data-theme="dark"] .share-people{border-color:var(--line)}
+:root[data-theme="dark"] .notification-item:hover,:root[data-theme="dark"] .notification-item.unread{background:#2b382f;color:var(--ink)}
+:root[data-theme="dark"] .discovery-tabs button.active{background:#304236;color:#e4ece7}
+:root[data-theme="dark"] .trend-result,:root[data-theme="dark"] .discovery-user{background:var(--white);color:var(--ink)}
+:root[data-theme="dark"] .admin-kpis div,:root[data-theme="dark"] .admin-table-wrap,:root[data-theme="dark"] .admin-empty{background:var(--white);color:var(--ink);border-color:var(--line)}
+:root[data-theme="dark"] .admin-table th:last-child,:root[data-theme="dark"] .admin-table td:last-child{background:#202b26;color:var(--ink)}
+:root[data-theme="dark"] .admin-table th{color:var(--muted)}
+:root[data-theme="dark"] .photo-caption small,:root[data-theme="dark"] .destination small{opacity:1}
+
+:root[data-theme="dark"] .btn:not(.btn-outline){background:#35654c;color:#fff}
+:root[data-theme="dark"] .btn:not(.btn-outline):hover{background:#41785a;color:#fff}
+:root[data-theme="dark"] .notification-badge,:root[data-theme="dark"] .chat-unread{color:#fff}
+:root[data-theme="dark"] .admin-menu button.active{background:#35654c;color:#fff}
