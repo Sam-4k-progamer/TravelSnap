@@ -1071,6 +1071,7 @@ window.addEventListener('popstate', async () => {
 });
 
 async function initialize() {
+  const loadingStartedAt = performance.now();
   renderLanding();
   setInterval(() => setSlide((slide + 1) % photos.length), 5200);
   const deepLinkPost = new URLSearchParams(location.search).get('post');
@@ -1084,6 +1085,10 @@ async function initialize() {
   } finally {
     const loader = document.querySelector('#loadingScreen');
     if (loader) {
+      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const minimumDisplayMs = reducedMotion ? 900 : 2600;
+      const remainingMs = Math.max(0, minimumDisplayMs - (performance.now() - loadingStartedAt));
+      if (remainingMs) await new Promise(resolve => setTimeout(resolve, remainingMs));
       loader.classList.add('is-hiding');
       setTimeout(() => loader.remove(), 500);
     }
