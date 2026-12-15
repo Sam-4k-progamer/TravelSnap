@@ -1,6 +1,7 @@
 """Pruebas locales de HU05 sin dependencias externas: python -m unittest discover -s tests."""
 
 import json
+import sys
 import tempfile
 import threading
 import unittest
@@ -8,7 +9,6 @@ from http.server import ThreadingHTTPServer
 from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
-import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from backend import server

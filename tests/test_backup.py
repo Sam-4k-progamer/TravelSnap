@@ -10,8 +10,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from backend import backup_database
-from backend import backup_scheduler
+from backend import backup_database, backup_scheduler
 
 
 class DatabaseBackupTests(unittest.TestCase):

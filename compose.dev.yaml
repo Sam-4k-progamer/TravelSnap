@@ -1,0 +1,8 @@
+services:
+  app:
+    environment:
+      TRAVELSNAP_ENV: development
+      TRAVELSNAP_COOKIE_SECURE: "false"
+
+  backup:
+    profiles: [maintenance]

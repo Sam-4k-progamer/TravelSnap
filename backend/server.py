@@ -2,13 +2,12 @@
 
 from __future__ import annotations
 
-import hashlib
-import hmac
 import base64
 import binascii
+import hashlib
+import hmac
 import json
 import logging
-from logging.handlers import RotatingFileHandler
 import os
 import re
 import secrets
@@ -21,6 +20,7 @@ from contextlib import contextmanager
 from http import HTTPStatus
 from http.cookies import SimpleCookie
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from logging.handlers import RotatingFileHandler
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 

@@ -1,0 +1,31 @@
+services:
+  - type: web
+    name: travelsnap
+    runtime: docker
+    plan: starter
+    region: ohio
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    autoDeployTrigger: checksPass
+    healthCheckPath: /api/health
+    disk:
+      name: travelsnap-data
+      mountPath: /app/data
+      sizeGB: 1
+    envVars:
+      - key: TRAVELSNAP_ENV
+        value: production
+      - key: TRAVELSNAP_COOKIE_SECURE
+        value: "true"
+      - key: TRAVELSNAP_HOST
+        value: 0.0.0.0
+      - key: TRAVELSNAP_DATA_DIR
+        value: /app/data
+      - key: TRAVELSNAP_DB_PATH
+        value: /app/data/travelsnap.sqlite3
+      - key: PORT
+        value: "8000"
+      - key: TRAVELSNAP_ADMIN_EMAIL
+        sync: false
+      - key: TRAVELSNAP_ADMIN_PASSWORD
+        sync: false
