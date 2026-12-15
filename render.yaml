@@ -25,7 +25,3 @@ services:
         value: /app/data/travelsnap.sqlite3
       - key: PORT
         value: "8000"
-      - key: TRAVELSNAP_ADMIN_EMAIL
-        sync: false
-      - key: TRAVELSNAP_ADMIN_PASSWORD
-        sync: false
