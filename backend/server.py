@@ -719,13 +719,15 @@ class TravelSnapHandler(SimpleHTTPRequestHandler):
                 country = payload.get("country")
 
                 values = (title, description, city, country)
-                if (images_data is None and image_data is None and not valid_image_url(image)) or any(not isinstance(value, str) for value in values):
-                    return self.send_json(HTTPStatus.BAD_REQUEST, {"error": "Revisa la foto y los campos de la publicación."})
+                if images_data is None and image_data is None and not valid_image_url(image):
+                    return self.send_json(HTTPStatus.BAD_REQUEST, {"error": "Selecciona una imagen válida o pega una URL HTTPS."})
+                if any(not isinstance(value, str) for value in values):
+                    return self.send_json(HTTPStatus.BAD_REQUEST, {"error": "Completa el título, la descripción, la ciudad y el país."})
 
                 title, description, city, country = (value.strip() for value in values)
 
                 if not (1 <= len(title) <= 90) or not (1 <= len(description) <= 300) or not (1 <= len(city) <= 80) or not (1 <= len(country) <= 80):
-                    return self.send_json(HTTPStatus.BAD_REQUEST, {"error": "Revisa la foto y los campos de la publicación."})
+                    return self.send_json(HTTPStatus.BAD_REQUEST, {"error": "Revisa los campos: título (1–90), descripción (1–300), ciudad y país (1–80 caracteres)."})
                 if images_data is not None:
                     saved_images = []
                     try:
