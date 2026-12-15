@@ -224,13 +224,23 @@ function profileCard(profile, editable) {
     <div class="profile-card-top">${avatar(profile.avatar, profile.name)}<div class="profile-identity"><h2>${esc(profile.name)}</h2><span>@${esc(profile.handle)}</span></div>
       <div class="profile-stats" aria-label="Estadísticas del perfil">
         <div><strong>${Number(profile.post_count || 0)}</strong><span>publicaciones</span></div>
-        <div><strong>${Number(profile.followers_count || 0)}</strong><span>seguidores</span></div>
-        <div><strong>${Number(profile.following_count || 0)}</strong><span>seguidos</span></div>
+        <button type="button" class="profile-stat-button" data-profile-network="followers" data-handle="${esc(profile.handle)}" aria-label="Ver seguidores de ${esc(profile.name)}"><strong>${Number(profile.followers_count || 0)}</strong><span>seguidores</span></button>
+        <button type="button" class="profile-stat-button" data-profile-network="following" data-handle="${esc(profile.handle)}" aria-label="Ver cuentas seguidas por ${esc(profile.name)}"><strong>${Number(profile.following_count || 0)}</strong><span>seguidos</span></button>
       </div>
     </div>
     <p class="profile-bio">${esc(profile.bio || (editable ? 'Añade una descripción para contar quién eres y qué lugares te inspiran.' : 'Este viajero aún no ha añadido una descripción.'))}</p>
     ${editable ? '<button class="btn btn-outline" type="button" data-edit-profile>Editar perfil</button>' : profile.id === user?.id ? '' : `<div class="public-profile-actions"><button class="btn ${profile.is_following ? 'btn-outline' : ''}" type="button" data-profile-follow="${esc(profile.handle)}" data-following="${profile.is_following ? 'true' : 'false'}">${profile.is_following ? 'Siguiendo' : 'Seguir'}</button><button class="btn btn-outline" type="button" data-message-user="${esc(profile.handle)}">Mensaje</button></div>`}
   </section>`;
+}
+
+async function openProfileNetwork(handle, kind) {
+  const result = await api(`/api/users/${encodeURIComponent(handle)}/${kind}`);
+  const title = kind === 'followers' ? 'Seguidores' : 'Seguidos';
+  const people = result.users.length
+    ? result.users.map(person => `<button type="button" class="network-person" data-open-profile="${esc(person.handle)}">${avatar(person.avatar, person.name)}<span><strong>${esc(person.name)}</strong><small>@${esc(person.handle)}</small></span><span class="network-open">Ver perfil</span></button>`).join('')
+    : `<p class="network-empty">${kind === 'followers' ? 'Todavía no tiene seguidores.' : 'Todavía no sigue a otras personas.'}</p>`;
+  document.querySelector('#modalBackdrop')?.remove();
+  document.body.insertAdjacentHTML('beforeend', `<div class="modal-backdrop" id="modalBackdrop"><section class="modal network-modal" role="dialog" aria-modal="true" aria-labelledby="networkTitle"><button class="modal-close" data-close aria-label="Cerrar">×</button><span class="eyebrow">Comunidad viajera</span><h2 id="networkTitle">${title}</h2><div class="network-list">${people}</div></section></div>`);
 }
 
 function chatThreadListHtml() {
@@ -734,6 +744,12 @@ document.addEventListener('click', async event => {
   if (event.target.closest('[data-compose]')) return openCompose();
   if (event.target.closest('[data-edit-profile]')) return openEditProfile();
   if (event.target.closest('#loadMorePosts')) return loadMorePosts();
+  const networkButton = event.target.closest('[data-profile-network]');
+  if (networkButton) {
+    try { await openProfileNetwork(networkButton.dataset.handle, networkButton.dataset.profileNetwork); }
+    catch (error) { notify(error.message); }
+    return;
+  }
   const openProfile = event.target.closest('[data-open-profile]');
   if (openProfile) {
     try { document.querySelector('#modalBackdrop')?.remove(); const url = new URL(location.href); url.searchParams.delete('post'); history.replaceState({}, '', url); selectedProfile = { handle: openProfile.dataset.openProfile }; activeTab = 'public-profile'; await loadAppData(); }

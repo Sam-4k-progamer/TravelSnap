@@ -575,6 +575,22 @@ class TravelSnapHandler(SimpleHTTPRequestHandler):
                 post = {"id": row["id"], "name": row["name"], "handle": row["handle"], "avatar": row["avatar"], "image": row["image_url"], "title": row["title"], "description": row["description"], "city": row["city"], "country": row["country"], "likes": row["likes_count"], "liked": bool(row["liked_by_me"]), "owner": "me" if row["owned_by_me"] else row["user_id"], "date": row["display_date"]}
                 comments = db.execute("SELECT COUNT(*) FROM comments WHERE post_id=?", (post_id,)).fetchone()[0]
                 return self.send_json(HTTPStatus.OK, {"post": post, "comment_count": comments})
+            if path.startswith("/api/users/") and path.endswith(("/followers", "/following")):
+                parts = path.removeprefix("/api/users/").strip("/").split("/")
+                if len(parts) != 2 or parts[1] not in {"followers", "following"}:
+                    return self.send_json(HTTPStatus.NOT_FOUND, {"error": "No encontramos esa lista."})
+                profile = db.execute("SELECT id FROM users WHERE handle=? COLLATE NOCASE AND role<>'admin'", (parts[0],)).fetchone()
+                if profile is None:
+                    return self.send_json(HTTPStatus.NOT_FOUND, {"error": "No encontramos ese perfil."})
+                if parts[1] == "followers":
+                    rows = db.execute("""SELECT u.id,u.name,u.handle,u.avatar FROM follows f
+                        JOIN users u ON u.id=f.follower_id WHERE f.followed_id=? AND u.role<>'admin'
+                        ORDER BY u.name COLLATE NOCASE""", (profile["id"],)).fetchall()
+                else:
+                    rows = db.execute("""SELECT u.id,u.name,u.handle,u.avatar FROM follows f
+                        JOIN users u ON u.id=f.followed_id WHERE f.follower_id=? AND u.role<>'admin'
+                        ORDER BY u.name COLLATE NOCASE""", (profile["id"],)).fetchall()
+                return self.send_json(HTTPStatus.OK, {"users": [dict(row) for row in rows]})
             if path.startswith("/api/users/"):
                 handle = path.removeprefix("/api/users/").strip("/")
                 viewer = self.current_user(db)

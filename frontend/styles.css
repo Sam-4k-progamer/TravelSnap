@@ -122,3 +122,7 @@
 :root[data-theme="dark"] .btn:not(.btn-outline):hover{background:#41785a;color:#fff}
 :root[data-theme="dark"] .notification-badge,:root[data-theme="dark"] .chat-unread{color:#fff}
 :root[data-theme="dark"] .admin-menu button.active{background:#35654c;color:#fff}
+
+
+.profile-stat-button{display:grid;justify-items:center;gap:3px;min-width:70px;padding:2px 5px;border:0;border-radius:5px;background:transparent;color:inherit;cursor:pointer}.profile-stat-button:hover{background:color-mix(in srgb,var(--green) 10%,transparent)}.profile-stat-button strong{font-size:17px}.profile-stat-button span{font-size:11px;color:var(--muted)}.network-modal{width:min(480px,100%);max-height:min(620px,calc(100vh - 40px));display:flex;flex-direction:column}.network-list{overflow:auto;margin-top:7px}.network-person{width:100%;display:flex;align-items:center;gap:12px;padding:11px 5px;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--ink);text-align:left}.network-person:hover{background:color-mix(in srgb,var(--green) 8%,transparent)}.network-person>span:nth-of-type(1){display:grid;gap:4px;flex:1}.network-person small,.network-open,.network-empty{color:var(--muted);font-size:11px}.network-open{font-weight:600}.network-empty{padding:14px 4px;font-size:13px}
+@media(max-width:680px){.profile-stat-button{min-width:0}.network-modal{padding:29px 20px}}
