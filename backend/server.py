@@ -382,7 +382,7 @@ class TravelSnapHandler(SimpleHTTPRequestHandler):
             self.wfile.write(raw)
             return
         if not path.startswith("/api/"):
-            public_files = {"/", "/index.html", "/app.js", "/admin.js", "/styles.css", "/admin.css"}
+            public_files = {"/", "/index.html", "/app.js", "/admin.js", "/styles.css", "/admin.css", "/travel-loader-rider.png"}
             if path not in public_files:
                 return self.send_error(HTTPStatus.NOT_FOUND)
             self.path = "/index.html" if path == "/" else path
