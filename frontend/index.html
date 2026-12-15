@@ -9,13 +9,45 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=notification-contrast-2026-12" />
+  <link rel="stylesheet" href="styles.css?v=travel-loading-screen-2026-12" />
   <link rel="stylesheet" href="admin.css" />
 </head>
 <body>
+  <section id="loadingScreen" class="travel-loader" role="status" aria-label="Cargando TravelSnap">
+    <div class="travel-loader-content">
+      <span class="travel-loader-brand"><span class="brand-mark">✳</span>travel<span>snap</span></span>
+      <svg class="adventure-bike" viewBox="0 0 760 320" role="img" aria-labelledby="bikeTitle bikeDescription">
+        <title id="bikeTitle">Motocicleta de aventura con piloto y pasajero</title>
+        <desc id="bikeDescription">Silueta de una moto trail grande con dos personas viajando hacia las montañas.</desc>
+        <g class="bike-silhouette" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="190" cy="245" r="58" stroke-width="11"/><circle cx="570" cy="245" r="58" stroke-width="11"/>
+          <circle cx="190" cy="245" r="8" stroke-width="7"/><circle cx="570" cy="245" r="8" stroke-width="7"/>
+          <path d="M190 245l86-93 72 2 68 91H190l85-93 80 92m-5-2 86-102 49 9 75 96" stroke-width="12"/>
+          <path d="M314 154q16-27 47-28l55 5q19 4 29 22l-15 38q-39 10-78-1l-44-13z" fill="currentColor" stroke-width="5"/>
+          <path d="M382 127l-5-25q-2-9 7-9h30l18 11 23 4 8 10-11 8m40 8 45-8 24 8-6 8-57 6m-2 8 48 100m-85-91-18 84m-20-82-15 80" stroke-width="9"/>
+          <path d="M472 123l21-25 29-2 27 16-4 32m-115 53-7 31 44 10m-113-4-18-4-20 4" stroke-width="11"/>
+          <path d="M255 153q25-16 52-13l25 8 4 12-77 7m-69 78h111m132 0h142" stroke-width="9"/>
+          <path d="M419 105q-30 16-45 42l-24 34m-5-44q-24 0-40 22l-24 30m99-40q-14 17-2 31l30 25-14 39m-42-82q-7 23 15 40l35 22-6 21" stroke-width="19"/>
+          <path d="M350 45q2-26 28-29 29 3 30 30l-6 20-42 1z" fill="currentColor" stroke-width="7"/>
+          <path d="M361 56q18 9 43 1l-2 40q-18 20-37 1z" fill="currentColor" stroke-width="12"/>
+          <path d="M456 42q3-26 29-28 28 2 31 29l-6 20-43 1z" fill="currentColor" stroke-width="7"/>
+          <path d="M465 54q20 9 45 1l-2 42q-19 18-38 0z" fill="currentColor" stroke-width="12"/>
+        <path d="M330 72q15-16 34-5l20 24 20 9-12 28-35-10-22-18zM434 69q16-15 36-5l18 24 30 13-10 19-34-10-25-15-27-4z" fill="currentColor" stroke="none"/>
+          <path d="M385 83l17 18 34 14 33 3m-78-30-30 29-21 32m126-26-10 24-33 20" stroke-width="14"/>
+          <path d="M346 152q-4 13 11 20m93-21q-10 12-4 23m48-26 28-2" stroke="var(--bike-highlight, #f7f6f1)" stroke-width="5"/>
+        </g>
+      </svg>
+      <div class="loader-message">Preparando la próxima aventura</div>
+      <svg class="mountain-progress" viewBox="0 0 720 100" role="progressbar" aria-label="Cargando TravelSnap" aria-valuemin="0" aria-valuemax="100">
+        <path class="mountain-track" d="M4 84 62 38l38 40 72-64 70 66 48-36 47 40 70-62 60 62 42-35 48 37 65-63 55 57 57-35 43 38"/>
+        <path class="mountain-fill" pathLength="100" d="M4 84 62 38l38 40 72-64 70 66 48-36 47 40 70-62 60 62 42-35 48 37 65-63 55 57 57-35 43 38"/>
+      </svg>
+      <span class="loader-caption">Explorando nuevos caminos…</span>
+    </div>
+  </section>
   <main id="app"></main>
   <div id="toast" role="status" aria-live="polite"></div>
   <script src="admin.js"></script>
-  <script src="app.js?v=notification-contrast-2026-12"></script>
+  <script src="app.js?v=travel-loading-screen-2026-12"></script>
 </body>
 </html>

@@ -1081,6 +1081,12 @@ async function initialize() {
     await loadAppData();
   } catch (error) {
     if (error.status !== 401) notify('No se pudo conectar con TravelSnap. Comprueba que el servidor esté activo.');
+  } finally {
+    const loader = document.querySelector('#loadingScreen');
+    if (loader) {
+      loader.classList.add('is-hiding');
+      setTimeout(() => loader.remove(), 500);
+    }
   }
   if (deepLinkPost) {
     try { await openPostDetail(deepLinkPost, false); }

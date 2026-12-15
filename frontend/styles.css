@@ -139,3 +139,24 @@
 :root[data-theme="dark"] .notification-hint{background:#26332c}
 :root[data-theme="dark"] .notification-item.unread{background:#304136}
 :root[data-theme="dark"] .notification-item:hover{background:#35463a}
+
+
+/* Pantalla inicial de TravelSnap: la ruta de montañas se completa al preparar la portada. */
+.travel-loader{position:fixed;z-index:100;inset:0;display:grid;place-items:center;padding:28px;background:var(--paper);color:var(--ink);opacity:1;visibility:visible;transition:opacity .45s ease,visibility .45s ease}
+.travel-loader.is-hiding{opacity:0;visibility:hidden;pointer-events:none}
+.travel-loader-content{width:min(720px,100%);display:flex;flex-direction:column;align-items:center;text-align:center}
+.travel-loader-brand{display:flex;align-items:center;gap:8px;font-size:22px;font-weight:700;letter-spacing:-.6px}
+.travel-loader-brand>span:last-child{font-weight:400}
+.travel-loader-brand .brand-mark{flex:0 0 34px}
+.adventure-bike{display:block;width:min(650px,94vw);height:auto;margin:28px auto 8px;color:var(--green);overflow:visible;animation:bike-arrive .9s cubic-bezier(.2,.75,.3,1) both}
+.bike-silhouette{filter:drop-shadow(0 8px 0 color-mix(in srgb,var(--green) 10%,transparent))}
+.loader-message{font:500 clamp(20px,3vw,27px)/1.3 'Playfair Display',serif;margin:8px 0 6px}
+.mountain-progress{width:min(560px,86vw);height:auto;overflow:visible;margin-top:16px}
+.mountain-track,.mountain-fill{fill:none;stroke-linecap:round;stroke-linejoin:round;stroke-width:6}
+.mountain-track{stroke:var(--line)}
+.mountain-fill{stroke:var(--coral);stroke-dasharray:100;stroke-dashoffset:100;animation:mountain-route 2.8s cubic-bezier(.2,.7,.25,1) forwards}
+.loader-caption{margin-top:3px;color:var(--muted);font-size:11px;letter-spacing:.35px}
+:root[data-theme="dark"] .travel-loader{--bike-highlight:#121a17}
+@keyframes mountain-route{to{stroke-dashoffset:0}}
+@keyframes bike-arrive{from{opacity:0;transform:translateX(-24px) translateY(7px)}to{opacity:1;transform:translateX(0) translateY(0)}}
+@media(prefers-reduced-motion:reduce){.adventure-bike,.mountain-fill{animation-duration:.01ms;animation-iteration-count:1}.travel-loader{transition:none}}
