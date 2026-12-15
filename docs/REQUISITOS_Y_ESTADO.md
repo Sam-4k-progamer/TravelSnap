@@ -37,6 +37,7 @@ Los roles se persisten en `users.role`. La API verifica tanto la sesión como la
 - **RF-U09:** Compartir una publicación copiando su enlace o enviarla en TravelSnap a una o más cuentas seguidas; quien la recibe obtiene una notificación interna.
 - **RF-U10:** Buscar tendencias de destinos, usuarios y fotos desde un buscador general. La categoría de videos informa que todavía no hay contenido de video.
 - **RF-U11:** Abrir perfiles públicos, seguir/dejar de seguir a cada viajero y empezar una conversación privada; los envíos de publicaciones deben quedar visibles en la conversación.
+- **RF-U12:** Elegir tema claro u oscuro para toda la interfaz y conservar la preferencia en el navegador.
 
 ### Requisitos funcionales ampliados
 

@@ -62,6 +62,23 @@ const countryDisplayNames = typeof Intl.DisplayNames === 'function' ? new Intl.D
 const countryNames = (countryDisplayNames ? countryCodes.map(code => countryDisplayNames.of(code)).filter(name => name && !countryCodes.includes(name)) : Object.keys(destinationCities)).sort((a, b) => a.localeCompare(b, 'es'));
 
 const app = document.querySelector('#app');
+const savedTheme = (() => { try { return localStorage.getItem('travelsnap-theme') === 'dark' ? 'dark' : 'light'; } catch { return 'light'; } })();
+document.documentElement.dataset.theme = savedTheme;
+function themeToggleMarkup() {
+  const dark = document.documentElement.dataset.theme === 'dark';
+  return `<button class="theme-toggle" type="button" data-theme-toggle aria-label="Cambiar a modo ${dark ? 'claro' : 'oscuro'}" aria-pressed="${dark}">${dark ? '☀ Claro' : '☾ Oscuro'}</button>`;
+}
+function setTheme(theme) {
+  const next = theme === 'dark' ? 'dark' : 'light';
+  document.documentElement.dataset.theme = next;
+  try { localStorage.setItem('travelsnap-theme', next); } catch { /* La preferencia también funciona durante la sesión actual. */ }
+  document.querySelectorAll('[data-theme-toggle]').forEach(button => {
+    const dark = next === 'dark';
+    button.textContent = dark ? '☀ Claro' : '☾ Oscuro';
+    button.setAttribute('aria-label', `Cambiar a modo ${dark ? 'claro' : 'oscuro'}`);
+    button.setAttribute('aria-pressed', String(dark));
+  });
+}
 let user = null;
 let posts = [];
 let suggestions = [];
@@ -163,7 +180,7 @@ function notify(message) {
 }
 
 function renderLanding() {
-  app.innerHTML = `<header class="nav"><a class="brand" href="#" aria-label="TravelSnap inicio"><span class="brand-mark">✳</span>travel<span style="font-weight:400">snap</span></a><div class="nav-right"><a class="nav-link" href="#destinos">Inspiración</a><button class="btn btn-outline" data-auth="login">Iniciar sesión</button><button class="btn" data-auth="register">Crear cuenta</button></div></header>
+  app.innerHTML = `<header class="nav"><a class="brand" href="#" aria-label="TravelSnap inicio"><span class="brand-mark">✳</span>travel<span style="font-weight:400">snap</span></a><div class="nav-right"><a class="nav-link" href="#destinos">Inspiración</a>${themeToggleMarkup()}<button class="btn btn-outline" data-auth="login">Iniciar sesión</button><button class="btn" data-auth="register">Crear cuenta</button></div></header>
   <div class="landing"><section class="hero"><div class="hero-copy"><span class="eyebrow">Una comunidad para viajeros</span><h1>El mundo,<br>desde <em>tu mirada.</em></h1><p>Guarda esos lugares que te cambiaron. Descubre tu próximo destino a través de las historias de quienes ya estuvieron ahí.</p><div class="hero-cta"><button class="btn" data-auth="register">Únete a TravelSnap <span aria-hidden="true">↗</span></button><button class="btn btn-outline" data-auth="login">Ya tengo cuenta</button></div><div class="hero-note">✦ &nbsp;Una foto puede inspirar el próximo viaje.</div></div>
   <div class="hero-visual"><img class="hero-image" id="heroImage" src="${photos[0].image}" alt="Paisaje de viaje en ${photos[0].place}"><div class="image-shade"></div><div class="photo-tag"><b>✳ &nbsp; Un mundo por descubrir</b>Inspiración de viajeros reales</div><div class="photo-caption"><small id="heroCountry">${photos[0].country}</small><strong id="heroPlace">${photos[0].place}</strong></div><div class="carousel-controls">${photos.map((_, i) => `<button class="carousel-dot ${i === 0 ? 'active' : ''}" data-slide="${i}" aria-label="Ver foto ${i + 1}"></button>`).join('')}</div></div></section>
   <section id="destinos"><div class="section-head"><div><span class="eyebrow">Ideas para tu próxima aventura</span><h2 class="serif">Un mundo ahí afuera</h2></div><span style="font-size:12px;color:#849087">Lugares que inspiran ✦</span></div><div class="destinations">${destinationCards.map(([city, country, id]) => `<div class="destination"><img loading="lazy" src="https://images.unsplash.com/${id}?auto=format&fit=crop&w=650&q=80" alt="${city}"><span><small>${country}</small>${city}</span></div>`).join('')}</div></section>
@@ -269,9 +286,9 @@ function renderApp() {
   const profile = isPublicProfile ? selectedProfile : user;
   const unreadChatCount = chatThreads.reduce((total, thread) => total + Number(thread.unread_count || 0), 0);
   const searchBox = isProfile || isPublicProfile ? '' : `<div class="feed-search"><label for="feedSearch">Buscar publicaciones</label><div class="search-controls"><input id="feedSearch" type="search" autocomplete="off" placeholder="Ej. Bogotá, Colombia o Italia" maxlength="80" value="${esc(searchTerm)}"><button type="button" id="clearSearch" class="btn btn-outline" data-clear-search ${searchTerm ? '' : 'disabled'}>Limpiar</button></div><p id="searchStatus" role="status" aria-live="polite">${searchTerm.trim() ? `${visiblePosts.length} publicaciones encontradas` : ''}</p></div>`;
-  app.innerHTML = `<header class="app-nav"><div class="app-nav-inner"><a class="brand" href="#"><span class="brand-mark">✳</span>travel<span style="font-weight:400">snap</span></a><nav class="app-nav-links"><button data-tab="feed" class="${activeTab === 'feed' ? 'active' : ''}">Inicio</button><button data-tab="discover" class="${activeTab === 'discover' ? 'active' : ''}">Buscar</button><button data-tab="chats" class="${activeTab === 'chats' ? 'active' : ''}">Chats${unreadChatCount ? ` (${unreadChatCount})` : ''}</button><button data-tab="profile" class="${isProfile ? 'active' : ''}">Mi perfil</button>${user.role === 'admin' ? `<button data-tab="admin" class="${activeTab === 'admin' ? 'active' : ''}">Admin</button>` : ''}</nav>${notificationControl()}<div class="app-user">${avatar(user.avatar, user.name)}<div><div class="user-name">${esc(user.name)}</div><div class="quiet">${user.role === 'admin' ? 'Administrador' : 'Viajero/a'}</div></div><button class="btn btn-outline" style="padding:9px 13px;font-size:11px;margin-left:8px" data-logout>Salir</button></div></div></header>
+  app.innerHTML = `<header class="app-nav"><div class="app-nav-inner"><a class="brand" href="#"><span class="brand-mark">✳</span>travel<span style="font-weight:400">snap</span></a><nav class="app-nav-links"><button data-tab="feed" class="${activeTab === 'feed' ? 'active' : ''}">Inicio</button><button data-tab="discover" class="${activeTab === 'discover' ? 'active' : ''}">Buscar</button><button data-tab="chats" class="${activeTab === 'chats' ? 'active' : ''}">Chats${unreadChatCount ? ` (${unreadChatCount})` : ''}</button><button data-tab="profile" class="${isProfile ? 'active' : ''}">Mi perfil</button>${user.role === 'admin' ? `<button data-tab="admin" class="${activeTab === 'admin' ? 'active' : ''}">Admin</button>` : ''}</nav>${notificationControl()}${themeToggleMarkup()}<div class="app-user">${avatar(user.avatar, user.name)}<div><div class="user-name">${esc(user.name)}</div><div class="quiet">${user.role === 'admin' ? 'Administrador' : 'Viajero/a'}</div></div><button class="btn btn-outline" style="padding:9px 13px;font-size:11px;margin-left:8px" data-logout>Salir</button></div></div></header>
   ${activeTab === 'admin' ? adminHtml() : activeTab === 'discover' ? discoveryHtml() : activeTab === 'chats' ? chatsHtml() : `  <div class="app-shell"><main class="app-main"><section><div class="feed-title"><div><span class="eyebrow">${isProfile || isPublicProfile ? 'Tu espacio viajero' : 'Tu dosis de inspiración'}</span><h1>${isProfile ? 'Mi perfil' : isPublicProfile ? 'Perfil de viajero' : 'Explora el mundo'}</h1><p>${isProfile ? 'Tus publicaciones, comunidad y presentación.' : isPublicProfile ? 'Publicaciones y perfil público.' : 'Historias frescas de viajeros como tú.'}</p></div><button class="btn" data-compose>＋ Publicar</button></div>${isProfile || isPublicProfile ? profileCard(profile, isProfile) : searchBox}<div id="postList">${postsHtml(visiblePosts)}</div><button class="btn btn-outline load-more" id="loadMorePosts" type="button" ${nextCursor ? '' : 'hidden'}>Cargar más historias</button></section>
-  <aside class="sidebar"><div class="sidebar-card"><div class="side-label">Tu perfil viajero</div><h3>¡Qué bueno verte, ${esc(user.name.split(' ')[0])}!</h3><div class="sidebar-profile">${avatar(null, user.name)}<div><div class="user-name">${esc(user.name)}</div><div class="quiet">Una historia en cada destino.</div></div></div><button class="btn btn-outline" style="width:100%;font-size:11px;padding:9px" data-tab="profile">Ver mi perfil</button></div>
+  <aside class="sidebar"><div class="sidebar-card"><div class="side-label">Tu perfil viajero</div><h3>¡Qué bueno verte, ${esc(user.name.split(' ')[0])}!</h3><div class="sidebar-profile">${avatar(user.avatar, user.name)}<div><div class="user-name">${esc(user.name)}</div><div class="quiet">Una historia en cada destino.</div></div></div><button class="btn btn-outline" style="width:100%;font-size:11px;padding:9px" data-tab="profile">Ver mi perfil</button></div>
   <div class="sidebar-card"><div class="side-label">Comunidad</div><h3>Viajeros para seguir</h3>${suggestions.map(person => `<div class="sidebar-profile">${avatar(person.avatar, person.name)}<div><button class="user-name profile-name-link" type="button" data-open-profile="${esc(person.handle)}">${esc(person.name)}</button><div class="quiet">@${esc(person.handle)}</div></div><button class="btn btn-outline follow" data-follow="${esc(person.handle)}">${person.followed ? 'Siguiendo' : 'Seguir'}</button></div>`).join('')}</div><div class="sidebar-card side-note"><div class="side-label">Una nota de viaje</div><p>“No todos los que vagan están perdidos.”<br><strong>— J. R. R. Tolkien</strong></p></div></aside></main></div>`}`;
 }
 
@@ -616,6 +633,11 @@ function setSlide(index) {
 }
 
 document.addEventListener('click', async event => {
+  const themeButton = event.target.closest('[data-theme-toggle]');
+  if (themeButton) {
+    setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+    return;
+  }
   const auth = event.target.closest('[data-auth]');
   if (auth) return openAuth(auth.dataset.auth);
   if (event.target.closest('[data-close]') || event.target.id === 'modalBackdrop') {
