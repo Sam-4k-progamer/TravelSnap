@@ -34,7 +34,7 @@ PORT = int(os.environ.get("PORT", os.environ.get("TRAVELSNAP_PORT", "8000")))
 SESSION_COOKIE = "travelsnap_session"
 SESSION_TTL = 60 * 60 * 24 * 14
 PASSWORD_ROUNDS = 310_000
-MAX_BODY = 36 * 1024 * 1024
+MAX_BODY = 7 * 1024 * 1024
 PAGE_SIZE = 20
 MAX_UPLOAD_BYTES = 5 * 1024 * 1024
 COOKIE_SECURE = os.environ.get("TRAVELSNAP_COOKIE_SECURE", "").lower() in {"1", "true", "yes"} or os.environ.get("TRAVELSNAP_ENV", "").lower() == "production"
@@ -228,16 +228,9 @@ def delete_upload_if_unused(value: str) -> None:
     if not isinstance(value, str) or not re.fullmatch(r"/media/[a-f0-9]{40}\.(?:jpg|png|webp)", value):
         return
     with connect_db() as db:
-        used = db.execute("""SELECT 1 FROM posts WHERE image_url=?
-            UNION SELECT 1 FROM post_images WHERE image_url=?
-            UNION SELECT 1 FROM users WHERE avatar=? LIMIT 1""", (value, value, value)).fetchone()
+        used = db.execute("SELECT 1 FROM posts WHERE image_url=? UNION SELECT 1 FROM users WHERE avatar=? LIMIT 1", (value, value)).fetchone()
     if not used:
         (DATA_DIR / "uploads" / Path(value).name).unlink(missing_ok=True)
-
-
-def post_image_list(db: sqlite3.Connection, post_id: str, primary_image: str) -> list[str]:
-    extras = db.execute("SELECT image_url FROM post_images WHERE post_id=? ORDER BY position", (post_id,)).fetchall()
-    return [primary_image, *(row["image_url"] for row in extras)]
 
 
 def add_notification(db: sqlite3.Connection, recipient_id: str, actor_id: str, kind: str, post_id: str | None = None) -> None:
@@ -473,7 +466,7 @@ class TravelSnapHandler(SimpleHTTPRequestHandler):
                         OR travelsnap_normalize(p.description) LIKE ? ESCAPE '\\')
                     ORDER BY p.created_at DESC,p.id DESC LIMIT 40"""
                 rows = db.execute(sql, (user["id"], user["id"], query, pattern, pattern, pattern, pattern)).fetchall()
-                results = [{"id": r["id"], "name": r["name"], "handle": r["handle"], "avatar": r["avatar"], "image": r["image_url"], "images": post_image_list(db, r["id"], r["image_url"]), "title": r["title"], "description": r["description"], "city": r["city"], "country": r["country"], "likes": r["likes_count"], "comment_count": r["comment_count"], "liked": bool(r["liked_by_me"]), "owner": "me" if r["owned_by_me"] else r["user_id"], "date": r["display_date"]} for r in rows]
+                results = [{"id": r["id"], "name": r["name"], "handle": r["handle"], "avatar": r["avatar"], "image": r["image_url"], "title": r["title"], "description": r["description"], "city": r["city"], "country": r["country"], "likes": r["likes_count"], "comment_count": r["comment_count"], "liked": bool(r["liked_by_me"]), "owner": "me" if r["owned_by_me"] else r["user_id"], "date": r["display_date"]} for r in rows]
                 return self.send_json(HTTPStatus.OK, {"type": kind, "results": results})
             if path == "/api/following":
                 user = self.require_user(db)
@@ -564,7 +557,7 @@ class TravelSnapHandler(SimpleHTTPRequestHandler):
                 has_more = len(rows) > limit
                 rows = rows[:limit]
                 posts = [{"id": r["id"], "name": r["name"], "handle": r["handle"], "avatar": r["avatar"],
-                          "image": r["image_url"], "images": post_image_list(db, r["id"], r["image_url"]), "title": r["title"], "description": r["description"],
+                          "image": r["image_url"], "title": r["title"], "description": r["description"],
                           "city": r["city"], "country": r["country"], "likes": r["likes_count"],
                           "liked": bool(r["liked_by_me"]), "owner": "me" if r["owned_by_me"] else r["user_id"],
                           "date": r["display_date"], "bio": r["bio"], "comment_count": r["comment_count"]} for r in rows]
@@ -581,7 +574,7 @@ class TravelSnapHandler(SimpleHTTPRequestHandler):
                     WHERE p.id=?""", (viewer_id, viewer_id, post_id)).fetchone()
                 if row is None:
                     return self.send_json(HTTPStatus.NOT_FOUND, {"error": "La publicación no existe."})
-                post = {"id": row["id"], "name": row["name"], "handle": row["handle"], "avatar": row["avatar"], "image": row["image_url"], "images": post_image_list(db, row["id"], row["image_url"]), "title": row["title"], "description": row["description"], "city": row["city"], "country": row["country"], "likes": row["likes_count"], "liked": bool(row["liked_by_me"]), "owner": "me" if row["owned_by_me"] else row["user_id"], "date": row["display_date"]}
+                post = {"id": row["id"], "name": row["name"], "handle": row["handle"], "avatar": row["avatar"], "image": row["image_url"], "title": row["title"], "description": row["description"], "city": row["city"], "country": row["country"], "likes": row["likes_count"], "liked": bool(row["liked_by_me"]), "owner": "me" if row["owned_by_me"] else row["user_id"], "date": row["display_date"]}
                 comments = db.execute("SELECT COUNT(*) FROM comments WHERE post_id=?", (post_id,)).fetchone()[0]
                 return self.send_json(HTTPStatus.OK, {"post": post, "comment_count": comments})
             if path.startswith("/api/users/") and path.endswith(("/followers", "/following")):
@@ -618,7 +611,7 @@ class TravelSnapHandler(SimpleHTTPRequestHandler):
                     FROM posts p JOIN users u ON u.id=p.user_id
                     LEFT JOIN likes l ON l.post_id=p.id AND l.user_id=?
                     WHERE p.user_id=? ORDER BY p.created_at DESC,p.id DESC LIMIT ?""", (viewer_id, profile["id"], PAGE_SIZE)).fetchall()
-                posts = [{"id": r["id"], "name": r["name"], "handle": r["handle"], "avatar": r["avatar"], "image": r["image_url"], "images": post_image_list(db, r["id"], r["image_url"]), "title": r["title"], "description": r["description"], "city": r["city"], "country": r["country"], "likes": r["likes_count"], "comment_count": r["comment_count"], "liked": bool(r["liked_by_me"]), "owner": "me" if viewer_id == r["user_id"] else r["user_id"], "date": r["display_date"]} for r in profile_posts]
+                posts = [{"id": r["id"], "name": r["name"], "handle": r["handle"], "avatar": r["avatar"], "image": r["image_url"], "title": r["title"], "description": r["description"], "city": r["city"], "country": r["country"], "likes": r["likes_count"], "comment_count": r["comment_count"], "liked": bool(r["liked_by_me"]), "owner": "me" if viewer_id == r["user_id"] else r["user_id"], "date": r["display_date"]} for r in profile_posts]
                 return self.send_json(HTTPStatus.OK, {"profile": dict(profile), "posts": posts})
             if path.startswith("/api/posts/") and path.endswith("/comments"):
                 post_id = path[len("/api/posts/"):-len("/comments")].strip("/")
@@ -710,16 +703,13 @@ class TravelSnapHandler(SimpleHTTPRequestHandler):
                     return
                 image = payload.get("image", "")
                 image_data = payload.get("image_data")
-                images_data = payload.get("images_data")
-                if images_data is not None and (not isinstance(images_data, list) or not 1 <= len(images_data) <= 5 or any(not isinstance(value, str) for value in images_data)):
-                    return self.send_json(HTTPStatus.BAD_REQUEST, {"error": "Puedes subir entre 1 y 5 imágenes válidas."})
                 title = payload.get("title")
                 description = payload.get("description")
                 city = payload.get("city")
                 country = payload.get("country")
 
                 values = (title, description, city, country)
-                if images_data is None and image_data is None and not valid_image_url(image):
+                if image_data is None and not valid_image_url(image):
                     return self.send_json(HTTPStatus.BAD_REQUEST, {"error": "Selecciona una imagen válida o pega una URL HTTPS."})
                 if any(not isinstance(value, str) for value in values):
                     return self.send_json(HTTPStatus.BAD_REQUEST, {"error": "Completa el título, la descripción, la ciudad y el país."})
@@ -728,17 +718,7 @@ class TravelSnapHandler(SimpleHTTPRequestHandler):
 
                 if not (1 <= len(title) <= 90) or not (1 <= len(description) <= 300) or not (1 <= len(city) <= 80) or not (1 <= len(country) <= 80):
                     return self.send_json(HTTPStatus.BAD_REQUEST, {"error": "Revisa los campos: título (1–90), descripción (1–300), ciudad y país (1–80 caracteres)."})
-                if images_data is not None:
-                    saved_images = []
-                    try:
-                        for value in images_data:
-                            saved_images.append(save_uploaded_image(value))
-                        image = saved_images[0]
-                    except ValueError as error:
-                        for saved_image in saved_images:
-                            delete_upload_if_unused(saved_image)
-                        return self.send_json(HTTPStatus.BAD_REQUEST, {"error": str(error)})
-                elif image_data is not None:
+                if image_data is not None:
                     try:
                         image = save_uploaded_image(image_data)
                     except ValueError as error:
@@ -747,15 +727,9 @@ class TravelSnapHandler(SimpleHTTPRequestHandler):
                 try:
                     db.execute("INSERT INTO posts(id,user_id,image_url,title,description,city,country,display_date) VALUES(?,?,?,?,?,?,?,'ahora')",
                                (post_id, user["id"], image, title, description, city, country))
-                    for position, extra_image in (enumerate(saved_images[1:], start=2) if images_data is not None else ()):
-                        db.execute("INSERT INTO post_images(id,post_id,position,image_url) VALUES(?,?,?,?)",
-                                   (secrets.token_hex(12), post_id, position, extra_image))
                     db.commit()
                 except sqlite3.Error:
                     db.rollback()
-                    if images_data is not None:
-                        for saved_image in saved_images:
-                            delete_upload_if_unused(saved_image)
                     raise
                 return self.send_json(HTTPStatus.CREATED, {"id": post_id})
 
@@ -999,7 +973,7 @@ class TravelSnapHandler(SimpleHTTPRequestHandler):
                     target = db.execute("SELECT role,avatar FROM users WHERE id=?", (item_id,)).fetchone()
                     if target and target["role"] == "admin":
                         return self.send_json(HTTPStatus.BAD_REQUEST, {"error": "No se puede eliminar a un administrador."})
-                    images = [row[0] for row in db.execute("SELECT image_url FROM posts WHERE user_id=? UNION ALL SELECT pi.image_url FROM post_images pi JOIN posts p ON p.id=pi.post_id WHERE p.user_id=?", (item_id, item_id))]
+                    images = [row[0] for row in db.execute("SELECT image_url FROM posts WHERE user_id=?", (item_id,))]
                     # Los contadores de "me gusta" no se actualizan solos al borrar en cascada.
                     db.execute("UPDATE posts SET likes_count=MAX(0,likes_count-1) WHERE id IN (SELECT post_id FROM likes WHERE user_id=?)", (item_id,))
                     cursor = db.execute("DELETE FROM users WHERE id=?", (item_id,))
@@ -1025,15 +999,13 @@ class TravelSnapHandler(SimpleHTTPRequestHandler):
             if path.startswith("/api/posts/"):
                 post_id = path.removeprefix("/api/posts/").strip("/")
                 owned = db.execute("SELECT image_url FROM posts WHERE id=? AND (user_id=? OR ?='admin')", (post_id, user["id"], user["role"])).fetchone()
-                owned_images = [owned["image_url"], *(row[0] for row in db.execute("SELECT image_url FROM post_images WHERE post_id=?", (post_id,)))] if owned else []
                 if owned:
                     db.execute("DELETE FROM notifications WHERE post_id=?", (post_id,))
                 cursor = db.execute("DELETE FROM posts WHERE id=? AND (user_id=? OR ?='admin')", (post_id, user["id"], user["role"]))
                 if cursor.rowcount == 0:
                     return self.send_json(HTTPStatus.NOT_FOUND, {"error": "No se encontró una publicación propia para eliminar."})
                 db.commit()
-                for image in owned_images:
-                    delete_upload_if_unused(image)
+                delete_upload_if_unused(owned["image_url"])
                 return self.send_json(HTTPStatus.OK, {"ok": True})
             if path.startswith("/api/follows/"):
                 handle = path.removeprefix("/api/follows/").strip("/")
