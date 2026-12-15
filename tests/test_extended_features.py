@@ -50,6 +50,9 @@ class ExtendedApiTests(unittest.TestCase):
         status, public_profile, _ = self.req(f"/api/users/{traveler['handle']}")
         self.assertEqual(status, 200)
         self.assertEqual((public_profile["profile"]["post_count"], public_profile["profile"]["followers_count"], public_profile["profile"]["following_count"]), (1, 1, 1))
+        self.assertFalse(public_profile["profile"]["is_following"])
+        status, followed_profile, _ = self.req(f"/api/users/{traveler['handle']}", cookie=follower_cookie)
+        self.assertTrue(followed_profile["profile"]["is_following"])
 
     def test_discovery_search_categories_return_users_photos_trends_and_empty_videos(self):
         from urllib.parse import urlencode
@@ -111,7 +114,14 @@ class ExtendedApiTests(unittest.TestCase):
         status, conversation, _ = self.req(f"/api/chats/{sender['handle']}/messages", cookie=recipient_cookie)
         self.assertEqual(conversation["messages"][-1]["body"], "¡Gracias por compartir!")
         self.assertFalse(conversation["messages"][-1]["sent_by_me"])
-        self.assertEqual(self.req(f"/api/chats/{sender['handle']}/messages", cookie=outsider_cookie)[0], 403)
+        status, conversation, _ = self.req(f"/api/chats/{sender['handle']}/messages", cookie=outsider_cookie)
+        self.assertEqual(status, 200)
+        self.assertEqual(conversation["messages"], [])
+        status, _, _ = self.req(f"/api/chats/{sender['handle']}/messages", "POST", {"body": "Hola desde otra cuenta"}, outsider_cookie)
+        self.assertEqual(status, 201)
+        status, outsider_conversation, _ = self.req(f"/api/chats/{outsider['handle']}/messages", cookie=sender_cookie)
+        self.assertEqual(status, 200)
+        self.assertEqual(outsider_conversation["messages"][0]["body"], "Hola desde otra cuenta")
 
     def test_profile_bio_and_avatar_can_be_updated_by_its_owner(self):
         user, cookie = self.register("profilefields")

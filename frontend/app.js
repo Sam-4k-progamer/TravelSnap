@@ -212,7 +212,7 @@ function profileCard(profile, editable) {
       </div>
     </div>
     <p class="profile-bio">${esc(profile.bio || (editable ? 'Añade una descripción para contar quién eres y qué lugares te inspiran.' : 'Este viajero aún no ha añadido una descripción.'))}</p>
-    ${editable ? '<button class="btn btn-outline" type="button" data-edit-profile>Editar perfil</button>' : ''}
+    ${editable ? '<button class="btn btn-outline" type="button" data-edit-profile>Editar perfil</button>' : profile.id === user?.id ? '' : `<div class="public-profile-actions"><button class="btn ${profile.is_following ? 'btn-outline' : ''}" type="button" data-profile-follow="${esc(profile.handle)}" data-following="${profile.is_following ? 'true' : 'false'}">${profile.is_following ? 'Siguiendo' : 'Seguir'}</button><button class="btn btn-outline" type="button" data-message-user="${esc(profile.handle)}">Mensaje</button></div>`}
   </section>`;
 }
 
@@ -298,9 +298,12 @@ async function loadAppData() {
   const [postData, suggestionData, notificationData, userData, chatsData] = await Promise.all([postsRequest, api('/api/suggestions'), api('/api/notifications'), api('/api/me'), activeTab === 'chats' ? api('/api/chats') : Promise.resolve({ threads: [] })]);
   user = userData.user;
   chatThreads = chatsData.threads;
-  chatMessages = activeTab === 'chats' && selectedChatHandle
-    ? (await api(`/api/chats/${encodeURIComponent(selectedChatHandle)}/messages`)).messages
-    : [];
+  chatMessages = [];
+  if (activeTab === 'chats' && selectedChatHandle) {
+    const conversation = await api(`/api/chats/${encodeURIComponent(selectedChatHandle)}/messages`);
+    chatMessages = conversation.messages;
+    if (!chatThreads.some(thread => thread.handle === conversation.peer.handle)) chatThreads.push({ ...conversation.peer, unread_count: 0 });
+  }
   if (activeTab === 'public-profile') {
     selectedProfile = postData.profile;
     posts = postData.posts;
@@ -795,6 +798,24 @@ document.addEventListener('click', async event => {
     const person = suggestions.find(item => item.handle === handle);
     try { await api(`/api/follows/${encodeURIComponent(handle)}`, { method: person?.followed ? 'DELETE' : 'POST', ...(person?.followed ? {} : { body: {} }) }); await loadAppData(); }
     catch (error) { notify(error.message); }
+    return;
+  }
+  const profileFollowButton = event.target.closest('[data-profile-follow]');
+  if (profileFollowButton) {
+    const handle = profileFollowButton.dataset.profileFollow;
+    const isFollowing = profileFollowButton.dataset.following === 'true';
+    if (isFollowing && !window.confirm(`¿Dejar de seguir a @${handle}?`)) return;
+    try {
+      await api(`/api/follows/${encodeURIComponent(handle)}`, { method: isFollowing ? 'DELETE' : 'POST', ...(isFollowing ? {} : { body: {} }) });
+      await loadAppData();
+    } catch (error) { notify(error.message); }
+    return;
+  }
+  const messageUserButton = event.target.closest('[data-message-user]');
+  if (messageUserButton) {
+    selectedChatHandle = messageUserButton.dataset.messageUser;
+    activeTab = 'chats';
+    try { await loadAppData(); } catch (error) { notify(error.message); }
     return;
   }
   const commentsButton = event.target.closest('[data-comments]');

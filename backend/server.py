@@ -500,12 +500,8 @@ class TravelSnapHandler(SimpleHTTPRequestHandler):
                 peer = db.execute("SELECT id,name,handle,avatar FROM users WHERE handle=? COLLATE NOCASE AND role<>'admin'", (handle,)).fetchone()
                 if peer is None:
                     return self.send_json(HTTPStatus.NOT_FOUND, {"error": "No encontramos esa cuenta."})
-                access = db.execute("""SELECT 1 WHERE EXISTS(SELECT 1 FROM follows WHERE follower_id=? AND followed_id=?)
-                    OR EXISTS(SELECT 1 FROM follows WHERE follower_id=? AND followed_id=?)
-                    OR EXISTS(SELECT 1 FROM messages WHERE (sender_id=? AND recipient_id=?) OR (sender_id=? AND recipient_id=?))""",
-                    (user["id"], peer["id"], peer["id"], user["id"], user["id"], peer["id"], peer["id"], user["id"])).fetchone()
-                if not access:
-                    return self.send_json(HTTPStatus.FORBIDDEN, {"error": "Solo puedes abrir chats con cuentas de tu comunidad."})
+                if peer["id"] == user["id"]:
+                    return self.send_json(HTTPStatus.BAD_REQUEST, {"error": "No puedes abrir un chat contigo mismo."})
                 db.execute("UPDATE messages SET read_at=COALESCE(read_at,datetime('now')) WHERE sender_id=? AND recipient_id=? AND read_at IS NULL", (peer["id"], user["id"]))
                 rows = db.execute("""SELECT m.id,m.sender_id,m.recipient_id,m.body,m.post_id,m.created_at,m.read_at,
                     sender.name AS sender_name,sender.handle AS sender_handle,p.title AS post_title,p.image_url AS post_image
@@ -581,15 +577,16 @@ class TravelSnapHandler(SimpleHTTPRequestHandler):
                 return self.send_json(HTTPStatus.OK, {"post": post, "comment_count": comments})
             if path.startswith("/api/users/"):
                 handle = path.removeprefix("/api/users/").strip("/")
+                viewer = self.current_user(db)
+                viewer_id = viewer["id"] if viewer else ""
                 profile = db.execute("""SELECT u.id,u.name,u.handle,u.avatar,u.bio,
                     (SELECT COUNT(*) FROM posts p WHERE p.user_id=u.id) AS post_count,
                     (SELECT COUNT(*) FROM follows f WHERE f.followed_id=u.id) AS followers_count,
-                    (SELECT COUNT(*) FROM follows f WHERE f.follower_id=u.id) AS following_count
-                    FROM users u WHERE u.handle=? COLLATE NOCASE AND u.role<>'admin'""", (handle,)).fetchone()
+                    (SELECT COUNT(*) FROM follows f WHERE f.follower_id=u.id) AS following_count,
+                    EXISTS(SELECT 1 FROM follows f WHERE f.follower_id=? AND f.followed_id=u.id) AS is_following
+                    FROM users u WHERE u.handle=? COLLATE NOCASE AND u.role<>'admin'""", (viewer_id, handle)).fetchone()
                 if profile is None:
                     return self.send_json(HTTPStatus.NOT_FOUND, {"error": "No encontramos ese perfil."})
-                viewer = self.current_user(db)
-                viewer_id = viewer["id"] if viewer else ""
                 profile_posts = db.execute("""SELECT p.*,u.name,u.handle,u.avatar,
                     CASE WHEN l.user_id IS NULL THEN 0 ELSE 1 END AS liked_by_me
                     FROM posts p JOIN users u ON u.id=p.user_id
@@ -720,12 +717,6 @@ class TravelSnapHandler(SimpleHTTPRequestHandler):
                 peer = db.execute("SELECT id FROM users WHERE handle=? COLLATE NOCASE AND role<>'admin'", (handle,)).fetchone()
                 if peer is None or peer["id"] == user["id"]:
                     return self.send_json(HTTPStatus.NOT_FOUND, {"error": "No encontramos esa conversación."})
-                access = db.execute("""SELECT 1 WHERE EXISTS(SELECT 1 FROM follows WHERE follower_id=? AND followed_id=?)
-                    OR EXISTS(SELECT 1 FROM follows WHERE follower_id=? AND followed_id=?)
-                    OR EXISTS(SELECT 1 FROM messages WHERE (sender_id=? AND recipient_id=?) OR (sender_id=? AND recipient_id=?))""",
-                    (user["id"], peer["id"], peer["id"], user["id"], user["id"], peer["id"], peer["id"], user["id"])).fetchone()
-                if not access:
-                    return self.send_json(HTTPStatus.FORBIDDEN, {"error": "Solo puedes escribir a cuentas de tu comunidad."})
                 body = payload.get("body")
                 post_id = payload.get("post_id")
                 if body is not None and not isinstance(body, str):
