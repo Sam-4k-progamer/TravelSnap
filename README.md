@@ -25,6 +25,7 @@ Somos **Samuel Arias, Santiago Mejía, Juan Sebastián Molina y Andrés Velásqu
 - **Compartir** copia el enlace o envía una publicación dentro de TravelSnap a cuentas seguidas; el envío queda visible en la conversación de **Chats** y también en notificaciones.
 - La sección **Chats** permite conversar en privado con otros viajeros, consultar mensajes recibidos y abrir desde el chat las publicaciones que nos comparten.
 - En los perfiles públicos se puede seguir/dejar de seguir a la persona o abrir un mensaje privado.
+- La foto de perfil también aparece en el panel lateral de bienvenida. El selector de apariencia permite usar tema claro u oscuro y recuerda la preferencia en ese navegador.
 - Los nombres de **Viajeros para seguir** abren el perfil público de cada persona.
 - Desde **Buscar** se puede explorar por tendencias de destinos, usuarios, fotos y videos. Los videos aparecen como una categoría informativa porque aún no se pueden publicar en TravelSnap.
 - En la HU15 se pueden buscar por ciudad, país, título o descripción desde la API, sin distinguir mayúsculas ni tildes. También hay opción para limpiar la búsqueda y un mensaje cuando no hay resultados.
