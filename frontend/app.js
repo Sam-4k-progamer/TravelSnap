@@ -203,6 +203,9 @@ function postsHtml(items) {
   if (activeTab === 'feed' && searchTerm.trim()) {
     return `<div class="empty-state"><div class="serif">Sin resultados</div><p>No encontramos publicaciones para «${esc(searchTerm.trim())}». Prueba otra ciudad o país.</p><button class="btn btn-outline" type="button" data-clear-search>Limpiar búsqueda</button></div>`;
   }
+  if (activeTab === 'public-profile') {
+    return `<div class="empty-state"><div class="serif">Sin publicaciones todavía</div><p>${esc(selectedProfile?.name || 'Este viajero')} aún no ha compartido publicaciones.</p></div>`;
+  }
   return `<div class="empty-state"><div class="serif">Todavía no hay publicaciones</div><p>Comparte tu primera aventura para empezar tu perfil.</p><button class="btn" data-compose>＋ Compartir una foto</button></div>`;
 }
 
