@@ -225,3 +225,317 @@ Usamos `main` para la versión estable y `develop` para integrar el trabajo del 
 Inicia sesión desde el formulario normal con `admin@travelsnap.demo` y la contraseña `Admin12345!`. El panel permite editar y eliminar publicaciones, y eliminar comentarios y usuarios.
 
 La cuenta de demostración se crea al arrancar localmente si no existe ningún administrador. En producción el panel de administración queda desactivado si no defines las credenciales. Si lo habilitas, configura juntas `TRAVELSNAP_ADMIN_EMAIL` y `TRAVELSNAP_ADMIN_PASSWORD` con una contraseña única de al menos 16 caracteres; nunca uses la cuenta de demostración.
+
+# DOCUMENTACIÓN TÉCNICA
+
+# Instalación y ejecución de TravelSnap mediante Docker Compose en Ubuntu Killercoda
+
+## 1. Introducción
+
+Este documento explica el procedimiento para descargar, configurar y ejecutar el proyecto TravelSnap desde cualquier portátil utilizando Ubuntu Playground de Killercoda.
+
+Para ejecutar el proyecto se utiliza Docker Compose, una herramienta que permite construir y administrar los contenedores necesarios para ejecutar una aplicación.
+
+La ventaja de este procedimiento es que no es necesario instalar Git, Python ni Docker directamente en el portátil, ya que se trabaja desde un entorno Ubuntu proporcionado por Killercoda.
+
+## 2. Requisitos
+
+Para ejecutar TravelSnap se necesitan los siguientes elementos:
+
+- Un portátil con conexión a Internet.
+- Un navegador web.
+- Una cuenta de GitHub o acceso al repositorio público.
+- Acceso a Ubuntu Playground de Killercoda.
+- Docker instalado en el entorno Ubuntu.
+- Docker Compose instalado en el entorno Ubuntu.
+
+**Repositorio del proyecto:**
+
+https://github.com/Sam-4k-progamer/TravelSnap
+
+**Entorno de ejecución:**
+
+https://killercoda.com/playgrounds/scenario/ubuntu
+
+## 3. Acceder a Ubuntu Playground de Killercoda
+
+1. Abrir el navegador del portátil.
+2. Ingresar a https://killercoda.com/playgrounds/scenario/ubuntu.
+3. Iniciar sesión si la plataforma lo solicita.
+4. Seleccionar el entorno Ubuntu.
+5. Esperar a que se inicialice la terminal.
+
+Una vez cargado el entorno, se mostrará una terminal de comandos de Linux.
+
+## 4. Verificar las herramientas necesarias
+
+Antes de descargar el proyecto, se debe comprobar que Docker y Git estén disponibles.
+
+Ejecutar los siguientes comandos:
+
+**Verificar Git:**
+
+```bash
+git --version
+```
+
+**Verificar Docker:**
+
+```bash
+docker --version
+```
+
+**Verificar Docker Compose:**
+
+```bash
+docker compose version
+```
+
+Si Docker Compose no está instalado, ejecutar:
+
+```bash
+apt-get update
+apt-get install -y docker-compose-v2
+```
+
+Después comprobar nuevamente:
+
+```bash
+docker compose version
+```
+
+## 5. Descargar el proyecto desde GitHub
+
+Para descargar TravelSnap se utiliza el comando:
+
+```bash
+git clone https://github.com/Sam-4k-progamer/TravelSnap.git
+```
+
+Este comando descarga el repositorio desde GitHub.
+
+Ingresar a la carpeta del proyecto:
+
+```bash
+cd TravelSnap
+```
+
+Comprobar que los archivos se descargaron correctamente:
+
+```bash
+ls -la
+```
+
+Entre los archivos principales se encuentran:
+
+- Dockerfile
+- compose.yaml
+- compose.dev.yaml
+- .env.example
+- README.md
+- backend/
+- frontend/
+
+## 6. Configurar las variables de entorno
+
+TravelSnap necesita algunas variables de entorno para iniciar correctamente.
+
+Primero se crea el archivo de configuración:
+
+```bash
+cp .env.example .env
+```
+
+Después se abre el archivo:
+
+```bash
+nano .env
+```
+
+Se deben configurar los siguientes valores:
+
+```env
+TRAVELSNAP_ENV=production
+TRAVELSNAP_COOKIE_SECURE=false
+TRAVELSNAP_ADMIN_EMAIL=admin@travelsnap.local
+TRAVELSNAP_ADMIN_PASSWORD=CAMBIAR_POR_UNA_CLAVE_SEGURA
+PORT=8000
+TRAVELSNAP_BACKUP_INTERVAL_SECONDS=86400
+TRAVELSNAP_BACKUP_KEEP=30
+```
+
+**Descripción de las variables:**
+
+- TRAVELSNAP_ENV: establece el entorno de ejecución.
+- TRAVELSNAP_COOKIE_SECURE: permite configurar la seguridad de las cookies.
+- TRAVELSNAP_ADMIN_EMAIL: correo del administrador.
+- TRAVELSNAP_ADMIN_PASSWORD: contraseña del administrador.
+- PORT: puerto utilizado para acceder a la aplicación.
+- TRAVELSNAP_BACKUP_INTERVAL_SECONDS: intervalo de las copias de seguridad.
+- TRAVELSNAP_BACKUP_KEEP: cantidad de copias que se conservan.
+
+Para guardar el archivo en Nano:
+
+1. Presionar Ctrl + O.
+2. Presionar Enter.
+3. Presionar Ctrl + X.
+
+**Nota de seguridad:** La opción COOKIE_SECURE=false se utiliza únicamente para pruebas mediante HTTP. En un entorno de producción con HTTPS debe configurarse correctamente como true. Se debe utilizar una contraseña propia y segura, y nunca publicar el archivo .env en GitHub.
+
+## 7. Construir y ejecutar TravelSnap con Docker Compose
+
+Una vez configurado el archivo .env, ejecutar:
+
+```bash
+docker compose up --build -d
+```
+
+Este comando realiza las siguientes operaciones:
+
+1. Lee la configuración de compose.yaml.
+2. Construye la imagen utilizando el Dockerfile.
+3. Crea los contenedores.
+4. Inicia los servicios en segundo plano.
+5. Configura los volúmenes para conservar los datos.
+
+TravelSnap utiliza dos servicios principales:
+
+**Servicio app:**
+
+Ejecuta la aplicación principal, incluyendo el backend y el frontend.
+
+**Servicio backup:**
+
+Ejecuta el sistema encargado de realizar copias de seguridad de la base de datos.
+
+## 8. Comprobar el funcionamiento
+
+Para comprobar que los contenedores están funcionando correctamente, ejecutar:
+
+```bash
+docker compose ps
+```
+
+Para revisar los registros:
+
+```bash
+docker compose logs --tail=50
+```
+
+Para consultar los registros de la aplicación:
+
+```bash
+docker compose logs app
+```
+
+Para consultar los registros del servicio de copias de seguridad:
+
+```bash
+docker compose logs backup
+```
+
+También se puede comprobar el estado de la API ejecutando:
+
+```bash
+curl http://localhost:8000/api/health
+```
+
+Si la aplicación responde correctamente, significa que el servidor está atendiendo las solicitudes de salud.
+
+## 9. Acceder a TravelSnap desde el navegador
+
+Una vez que el contenedor esté funcionando:
+
+1. Abrir la opción de vista previa de puertos de Killercoda.
+2. Seleccionar el puerto 8000.
+3. Abrir la aplicación en el navegador.
+4. Ingresar con el correo y la contraseña configurados en el archivo .env.
+
+Si la plataforma no muestra automáticamente la vista previa, se debe utilizar la función de acceso al puerto que ofrece el entorno.
+
+## 10. Comandos para administrar el proyecto
+
+**Consultar los contenedores:**
+
+```bash
+docker compose ps
+```
+
+**Iniciar los servicios:**
+
+```bash
+docker compose up -d
+```
+
+**Detener los servicios:**
+
+```bash
+docker compose down
+```
+
+**Reconstruir la aplicación:**
+
+```bash
+docker compose up --build -d
+```
+
+**Consultar los registros:**
+
+```bash
+docker compose logs -f
+```
+
+**Reiniciar los servicios:**
+
+```bash
+docker compose restart
+```
+
+## 11. Solución de problemas comunes
+
+**Problema 1: Docker Compose no funciona.**
+
+Solución:
+
+```bash
+apt-get update
+apt-get install -y docker-compose-v2
+```
+
+**Problema 2: No se encuentra el archivo .env.**
+
+Solución:
+
+```bash
+cp .env.example .env
+```
+
+Configurar las variables antes de ejecutar Docker Compose.
+
+**Problema 3: El puerto 8000 está ocupado.**
+
+Se puede cambiar la variable PORT en el archivo .env por otro puerto disponible, por ejemplo:
+
+```env
+PORT=8080
+```
+
+**Problema 4: La aplicación no inicia.**
+
+Consultar los registros:
+
+```bash
+docker compose logs --tail=100
+```
+
+Esto permite identificar los errores que impiden iniciar los servicios.
+
+## 12. Conclusiones
+
+La utilización de Docker Compose y Ubuntu Playground de Killercoda permite ejecutar TravelSnap desde diferentes portátiles sin necesidad de instalar todas las dependencias del proyecto en el sistema operativo local.
+
+Docker facilita la construcción y ejecución de la aplicación mediante contenedores, mientras que Docker Compose permite administrar los servicios principales del sistema.
+
+De esta manera, TravelSnap puede descargarse desde GitHub, configurarse y ejecutarse siguiendo un procedimiento organizado y reproducible.
+
+**Importante:** Killercoda utiliza entornos temporales. Los archivos, contenedores y volúmenes pueden perderse cuando termina o se reinicia una sesión. Por eso, es importante conservar el código y los cambios en GitHub y mantener copias de seguridad de los datos importantes.
